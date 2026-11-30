@@ -37,11 +37,21 @@ Sibling of the [bond screener](https://sp-bond-screener.streamlit.app/)
 - **Primary: Yahoo Finance.** Universe and GICS sectors from
   Wikipedia; prices and valuation from Yahoo's v7 quote endpoint in
   **one batched call for the whole index**, made through yfinance's
-  own authenticated session (raw requests to Yahoo return 401). No
+  own session (raw requests to Yahoo return 401), via a
+  browser-impersonating `curl_cffi` session, with retries. No
   per-ticker `.info` loops — that is exactly what made the old app
   hang on Yahoo rate limits. Yahoo gives real forward P/E (0%
   missing), trailing P/E, price/book, dividend yield, 52-week
   high/low/change and 50/200-day trends in ~1 second.
+- **Yahoo 401s from some shared cloud IPs.** On 2026-11-30 the app
+  deployed fine but Yahoo returned HTTP 401 from Streamlit Cloud
+  while working from a home IP — same Yahoo hostility that bit the
+  old app, in a new form. Two defences: the quote call now uses a
+  `curl_cffi` Chrome-impersonating session with 3 attempts, and if
+  Yahoo still fails, the app falls back to a wider TradingView scan
+  for the whole table (forward P/E = price ÷ next-fiscal-year
+  forecast EPS; only the 52-week change column is lost) instead of
+  showing an error. It only errors if both sources fail.
 - **Secondary enrichment: TradingView.** Yahoo's quote object does not
   carry ROE, debt/equity, price/free-cash-flow, margins or 6-month
   return, so one TradingView stock scan (`tradingview-screener`
