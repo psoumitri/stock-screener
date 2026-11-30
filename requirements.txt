@@ -5,3 +5,4 @@ requests
 lxml
 yfinance>=1.8
 tradingview-screener==3.2.2
+curl-cffi>=0.7
