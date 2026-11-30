@@ -1,0 +1,106 @@
+# S&P 500 stock screener
+
+A Streamlit + Plotly screener for the whole S&P 500 — built for a
+value-tilted investor: find steadier businesses with strong cash flows
+at sensible prices, instead of chasing momentum.
+
+Sibling of the [bond screener](https://sp-bond-screener.streamlit.app/)
+(same stack, same style). It is **not** part of the old sp-finance app.
+
+## What it does
+
+- **One Yahoo scan, whole index.** Universe (503 tickers) and GICS
+  sectors from Wikipedia; prices and valuation from Yahoo Finance in
+  a single batched quote call — forward P/E, trailing P/E,
+  price/book, dividend yield, 52-week high/low/change and 50/200-day
+  trends, in about 1 second. No logins, no API keys, no per-ticker
+  `.info` loops.
+- **Presets.** One click sets the filters:
+  - **Value + cash flow** — forward P/E ≤ 18, price/book ≤ 3,
+    price/FCF ≤ 18, ROE ≥ 12%
+  - **Quality** — ROE ≥ 20%, operating margin ≥ 20%, debt/equity ≤ 1
+  - **Dividends** — dividend yield ≥ 2%, debt/equity ≤ 1.5
+  - **Momentum** — 6-month return ≥ 10%, within 5% of the 52-week high
+  - **All stocks** — clears everything back to the full index
+- **Filters.** Sidebar sliders for forward P/E, price/book,
+  price/FCF, ROE, debt/equity, dividend yield, operating margin,
+  market cap, 6-month return and distance from the 52-week high —
+  plus a sector multi-select with **All sectors** first and selected
+  by default.
+- **Results.** Sortable table, a forward P/E vs ROE scatter (sized by
+  market cap, coloured by sector), a sector summary tab (median
+  valuation, profitability, yield and momentum per sector), and a CSV
+  download.
+
+## Data source — and its honest limits
+
+- **Primary: Yahoo Finance.** Universe and GICS sectors from
+  Wikipedia; prices and valuation from Yahoo's v7 quote endpoint in
+  **one batched call for the whole index**, made through yfinance's
+  own authenticated session (raw requests to Yahoo return 401). No
+  per-ticker `.info` loops — that is exactly what made the old app
+  hang on Yahoo rate limits. Yahoo gives real forward P/E (0%
+  missing), trailing P/E, price/book, dividend yield, 52-week
+  high/low/change and 50/200-day trends in ~1 second.
+- **Secondary enrichment: TradingView.** Yahoo's quote object does not
+  carry ROE, debt/equity, price/free-cash-flow, margins or 6-month
+  return, so one TradingView stock scan (`tradingview-screener`
+  3.2.2, unauthenticated, S&P 500 index, ~500 rows in ~1s) adds those.
+  If that scan fails, the app keeps working on Yahoo data alone and
+  hides the enrichment-only filters.
+- **No revenue-growth filter.** Year-on-year growth fields come back
+  blank from both Yahoo and TradingView without a login, so growth is
+  judged via margins, ROE and momentum instead.
+- **yfinance's own `Screener` is not used** — the class does not exist
+  in yfinance 1.8.0 (its screener lives in `yfinance.screener.screen`,
+  whose quote objects lack sector/ROE/debt/FCF anyway), and
+  `yf.download` for prices took 25s for 30 tickers with several 10s
+  timeouts from this machine — too slow and flaky to be the momentum
+  source.
+- **Nasdaq's api.nasdaq.com screener was tested** (works with browser
+  headers) but only returns symbol/name/price/market cap — no
+  fundamentals — so it is not used. SEC EDGAR companyfacts (free, no
+  key) is raw XBRL with no prices; noted as a possible later
+  enrichment, not built on now.
+- Data is cached for 1 hour (universe 1 day); use **Refresh data** to
+  re-scan.
+
+## Files
+
+- `app.py` — the Streamlit app (UI, presets, filters, charts)
+- `data.py` — the data fetching (Wikipedia, Yahoo, TradingView)
+- `test_fetch.py` — run once to verify all three sources
+  (`python test_fetch.py`)
+- `requirements.txt`, `README.md`
+- `Dockerfile`, `.dockerignore`, `DEPLOY.md` — Google Cloud Run
+  deployment (see below)
+
+## Deploy on Streamlit Community Cloud
+
+1. Create a repo (e.g. `stock-screener`), push `app.py`, `data.py`,
+   `requirements.txt` and `README.md` to `main`.
+2. At [share.streamlit.io](https://share.streamlit.io) → New app →
+   repository = your repo, branch = `main`, main file path = `app.py`.
+3. Deploy. No secrets needed. It redeploys automatically on every
+   push to `main`.
+
+## Deploy on Google Cloud Run (Docker)
+
+See [DEPLOY.md](DEPLOY.md) — build with Cloud Build, deploy with
+`gcloud run deploy` in `europe-west2`, no secrets needed. Cloud Run's
+free tier (2M requests/month) should cover personal use.
+
+## Run locally
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+## Test the data source
+
+```bash
+python test_fetch.py
+```
+
+*Not investment advice.*

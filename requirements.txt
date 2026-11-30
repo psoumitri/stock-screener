@@ -1,0 +1,7 @@
+streamlit>=1.40
+plotly
+pandas
+requests
+lxml
+yfinance>=1.8
+tradingview-screener==3.2.2

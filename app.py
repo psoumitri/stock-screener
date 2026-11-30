@@ -1,0 +1,285 @@
+"""S&P 500 stock screener — Streamlit + Plotly.
+
+PRIMARY data source: Yahoo Finance, via yfinance's own session —
+one batched quote call for all ~500 S&P 500 names (no per-ticker
+.info loops; that is exactly what rate-limited the old app).
+Universe + GICS sectors come from Wikipedia.
+
+SECONDARY enrichment (best-effort): one TradingView stock scan adds
+the four fields Yahoo's quote object does not carry — return on
+equity, debt/equity, price/free-cash-flow and operating margin, plus
+6-month return. If that call fails, the app still works on Yahoo
+alone and the enrichment-only filters are hidden.
+
+See README.md for the honest limitations.
+"""
+
+import datetime
+
+import pandas as pd
+import plotly.express as px
+import streamlit as st
+
+from data import fetch_tv_enrichment, fetch_universe, fetch_yahoo
+
+ALL_SECTORS = "All sectors"
+
+# Wide defaults = "no filter". A filter is only applied when its control
+# is set stricter than the wide default, so "All stocks" really shows
+# the whole index.
+WIDE = {
+    "fwd_pe_max": 100.0, "pb_max": 20.0, "pfcf_max": 200.0,
+    "roe_min": -20.0, "de_max": 5.0, "div_min": 0.0, "opm_min": -20.0,
+    "mcap_min": 0.0, "ret6m_min": -100.0, "from52w_max": 100.0,
+}
+# Filters that only exist when the TradingView enrichment loaded.
+ENRICHED_ONLY = {"pfcf_max", "roe_min", "de_max", "opm_min"}
+
+PRESETS = {
+    "All stocks": {},
+    "Value + cash flow": {"fwd_pe_max": 18.0, "pb_max": 3.0,
+                          "pfcf_max": 18.0, "roe_min": 12.0},
+    "Quality": {"roe_min": 20.0, "opm_min": 20.0, "de_max": 1.0},
+    "Dividends": {"div_min": 2.0, "de_max": 1.5},
+    "Momentum": {"ret6m_min": 10.0, "from52w_max": 5.0},
+}
+
+
+def apply_preset(name, enriched):
+    for key, value in WIDE.items():
+        if key in ENRICHED_ONLY and not enriched:
+            st.session_state[key] = value  # leave wide: filter unavailable
+        else:
+            st.session_state[key] = PRESETS.get(name, {}).get(key, value)
+    st.session_state["preset"] = name
+
+
+st.set_page_config("S&P 500 stock screener", layout="wide")
+st.title("S&P 500 stock screener")
+st.caption(
+    "Value, quality, dividends and momentum across the whole index — "
+    "one Yahoo scan, no logins, no API keys."
+)
+
+if st.button("Refresh data"):
+    st.cache_data.clear()
+
+try:
+    with st.spinner("Fetching the S&P 500 list and Yahoo prices…"):
+        universe = fetch_universe()
+        yahoo = fetch_yahoo(universe["ticker"].tolist())
+        fetched_at = datetime.datetime.now(datetime.timezone.utc)
+except Exception as exc:  # noqa: BLE001 — friendly error, never hang
+    st.error(
+        "Could not fetch data from Yahoo Finance. "
+        f"Please try Refresh in a minute. ({exc})"
+    )
+    st.stop()
+
+try:
+    with st.spinner("Adding cash-flow and quality data…"):
+        tv = fetch_tv_enrichment()
+    enriched = True
+except Exception as exc:  # noqa: BLE001 — degrade, don't die
+    tv = None
+    enriched = False
+    enrich_error = exc
+
+df = universe.merge(yahoo, on="ticker", how="left", suffixes=("", "_yahoo"))
+if enriched:
+    df = df.merge(tv, on="ticker", how="left")
+    df["fcf_yield"] = df["fcf"] / df["market_cap"] * 100
+df["vs_52w_high"] = (df["price"] / df["high_52w"] - 1) * 100
+df["market_cap_bn"] = df["market_cap"] / 1e9
+df["ret_6m"] = df["ret_6m"] if enriched else df["ret_52w"]
+
+st.caption(
+    f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC · "
+    f"{len(df)} stocks · Primary source: Yahoo Finance (one batched quote "
+    f"call). {'Enriched with TradingView (ROE, debt, price/FCF, margins, '
+    f'6m return).' if enriched else 'TradingView enrichment failed to load '
+    f'(' + str(enrich_error) + ') — showing Yahoo data only.'}"
+)
+if not enriched:
+    st.warning(
+        "Cash-flow and quality data (ROE, debt/equity, price/FCF, margins) "
+        "could not be loaded, so those filters are hidden. Valuation, "
+        "dividends and momentum below are all Yahoo data and work normally."
+    )
+
+# --- Presets ---------------------------------------------------------------
+if "preset" not in st.session_state:
+    apply_preset("All stocks", enriched)
+st.subheader("Presets", divider=True)
+cols = st.columns(len(PRESETS))
+for col, name in zip(cols, PRESETS):
+    if col.button(name, use_container_width=True,
+                  type="primary" if st.session_state["preset"] == name else "secondary"):
+        apply_preset(name, enriched)
+        st.rerun()
+
+# --- Filters ---------------------------------------------------------------
+st.subheader("Filters", divider=True)
+# GICS sectors from Wikipedia; never sort a mix of text and blanks.
+sectors = sorted(s for s in df["sector"].dropna().unique().tolist()
+                 if isinstance(s, str))
+chosen_sectors = st.multiselect(
+    "Sectors:",
+    options=[ALL_SECTORS] + sectors,
+    default=[ALL_SECTORS],
+    help="Pick one or more sectors, or leave 'All sectors' selected for the whole index.",
+)
+
+f = st.sidebar
+f.header("Filters")
+f.slider("Max forward P/E (Yahoo)", 5.0, 100.0, key="fwd_pe_max")
+f.slider("Max price / book", 0.5, 20.0, key="pb_max")
+if enriched:
+    f.slider("Max price / free cash flow", 5.0, 200.0, key="pfcf_max")
+    f.slider("Min return on equity (%)", -20.0, 60.0, key="roe_min")
+    f.slider("Max debt / equity", 0.0, 5.0, key="de_max")
+    f.slider("Min operating margin (%)", -20.0, 60.0, key="opm_min")
+f.slider("Min dividend yield (%)", 0.0, 10.0, key="div_min")
+f.slider("Min market cap ($bn)", 0.0, 100.0, key="mcap_min")
+f.slider("Min 6-month return (%)", -100.0, 100.0, key="ret6m_min")
+f.slider("Max % below 52-week high", 0.0, 100.0, key="from52w_max")
+
+# --- Apply filters ---------------------------------------------------------
+out = df.copy()
+if ALL_SECTORS not in chosen_sectors and chosen_sectors:
+    out = out[out["sector"].isin(chosen_sectors)]
+s = st.session_state
+if s["fwd_pe_max"] < WIDE["fwd_pe_max"]:
+    out = out[out["fwd_pe"] <= s["fwd_pe_max"]]
+if s["pb_max"] < WIDE["pb_max"]:
+    out = out[out["p_book"] <= s["pb_max"]]
+if enriched:
+    if s["pfcf_max"] < WIDE["pfcf_max"]:
+        out = out[out["p_fcf"] <= s["pfcf_max"]]
+    if s["roe_min"] > WIDE["roe_min"]:
+        out = out[out["roe"] >= s["roe_min"]]
+    if s["de_max"] < WIDE["de_max"]:
+        out = out[out["debt_equity"] <= s["de_max"]]
+    if s["opm_min"] > WIDE["opm_min"]:
+        out = out[out["op_margin"] >= s["opm_min"]]
+if s["div_min"] > WIDE["div_min"]:
+    out = out[out["div_yield"] >= s["div_min"]]
+if s["mcap_min"] > WIDE["mcap_min"]:
+    out = out[out["market_cap_bn"] >= s["mcap_min"]]
+if s["ret6m_min"] > WIDE["ret6m_min"]:
+    out = out[out["ret_6m"] >= s["ret6m_min"]]
+if s["from52w_max"] < WIDE["from52w_max"]:
+    out = out[out["vs_52w_high"] >= -s["from52w_max"]]
+
+# --- Results ---------------------------------------------------------------
+tab_results, tab_sectors = st.tabs(["Results", "Sector summary"])
+with tab_results:
+    st.subheader(f"{len(out)} of {len(df)} stocks pass", divider=True)
+    cols_show = ["ticker", "company", "sector", "price", "market_cap_bn",
+                 "fwd_pe", "pe_ttm", "p_book", "div_yield", "ret_6m",
+                 "ret_52w", "vs_52w_high"]
+    if enriched:
+        cols_show += ["p_fcf", "fcf_yield", "roe", "op_margin", "debt_equity"]
+    show = out[cols_show].copy().rename(columns={
+        "ticker": "Ticker", "company": "Company", "sector": "Sector",
+        "price": "Price ($)", "market_cap_bn": "Market cap ($bn)",
+        "fwd_pe": "Forward P/E", "pe_ttm": "Trailing P/E",
+        "p_book": "Price/book", "div_yield": "Div yield (%)",
+        "ret_6m": "6m return (%)", "ret_52w": "52w change (%)",
+        "vs_52w_high": "vs 52w high (%)",
+        "p_fcf": "Price/FCF", "fcf_yield": "FCF yield (%)",
+        "roe": "ROE (%)", "op_margin": "Op margin (%)",
+        "debt_equity": "Debt/equity",
+    })
+    st.dataframe(
+        show, use_container_width=True, hide_index=True,
+        column_config={
+            "Price ($)": st.column_config.NumberColumn(format="$%.2f"),
+            "Market cap ($bn)": st.column_config.NumberColumn(format="%.1f"),
+            "Forward P/E": st.column_config.NumberColumn(format="%.1f"),
+            "Trailing P/E": st.column_config.NumberColumn(format="%.1f"),
+            "Price/book": st.column_config.NumberColumn(format="%.2f"),
+            "Price/FCF": st.column_config.NumberColumn(format="%.1f"),
+            "FCF yield (%)": st.column_config.NumberColumn(format="%.1f"),
+            "ROE (%)": st.column_config.NumberColumn(format="%.1f"),
+            "Div yield (%)": st.column_config.NumberColumn(format="%.2f"),
+            "Op margin (%)": st.column_config.NumberColumn(format="%.1f"),
+            "Debt/equity": st.column_config.NumberColumn(format="%.2f"),
+            "6m return (%)": st.column_config.NumberColumn(format="%.1f"),
+            "52w change (%)": st.column_config.NumberColumn(format="%.1f"),
+            "vs 52w high (%)": st.column_config.NumberColumn(format="%.1f"),
+        },
+    )
+    st.download_button(
+        "Download results as CSV",
+        show.to_csv(index=False).encode("utf-8"),
+        file_name="sp500_screener.csv",
+        mime="text/csv",
+    )
+
+    st.subheader(
+        "Forward P/E vs " + ("ROE" if enriched else "52-week change"),
+        divider=True)
+    y_col, y_label = ("roe", "Return on equity (%)") if enriched \
+        else ("ret_52w", "52-week change (%)")
+    chart = out.dropna(subset=["fwd_pe", y_col])
+    chart = chart[(chart["fwd_pe"] > 0) & (chart["fwd_pe"] <= 80)]
+    if y_col == "roe":
+        chart = chart[(chart["roe"] >= -20) & (chart["roe"] <= 100)]
+    if len(chart):
+        fig = px.scatter(
+            chart, x="fwd_pe", y=y_col, size="market_cap_bn",
+            color="sector", hover_name="company", hover_data=["ticker"],
+            labels={"fwd_pe": "Forward P/E (Yahoo)",
+                    y_col: y_label,
+                    "market_cap_bn": "Market cap ($bn)",
+                    "sector": "Sector"},
+            title="Cheaper (left) and more profitable (top) is the value sweet spot"
+            if enriched else "Cheaper (left) and stronger momentum (top)",
+        )
+        fig.update_layout(height=520)
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.info("No stocks in the current selection fit the chart ranges.")
+
+with tab_sectors:
+    st.subheader("Sector summary", divider=True)
+    st.caption("Medians across the full index (before your filters), "
+               "using GICS sectors from Wikipedia.")
+    agg = {"stocks": ("ticker", "count"),
+           "median_fwd_pe": ("fwd_pe", "median"),
+           "median_div_yield": ("div_yield", "median"),
+           "median_52w_change": ("ret_52w", "median")}
+    if enriched:
+        agg["median_roe"] = ("roe", "median")
+        agg["median_pfcf"] = ("p_fcf", "median")
+    summary = (
+        df.groupby("sector").agg(**agg).sort_values("stocks", ascending=False)
+        .reset_index().rename(columns={
+            "sector": "Sector", "stocks": "Stocks",
+            "median_fwd_pe": "Median forward P/E",
+            "median_div_yield": "Median div yield (%)",
+            "median_52w_change": "Median 52w change (%)",
+            "median_roe": "Median ROE (%)",
+            "median_pfcf": "Median price/FCF",
+        })
+    )
+    fmt = {
+        "Median forward P/E": st.column_config.NumberColumn(format="%.1f"),
+        "Median div yield (%)": st.column_config.NumberColumn(format="%.2f"),
+        "Median 52w change (%)": st.column_config.NumberColumn(format="%.1f"),
+    }
+    if enriched:
+        fmt["Median ROE (%)"] = st.column_config.NumberColumn(format="%.1f")
+        fmt["Median price/FCF"] = st.column_config.NumberColumn(format="%.1f")
+    st.dataframe(summary, use_container_width=True, hide_index=True,
+                 column_config=fmt)
+
+st.caption(
+    "Not investment advice. Primary data: Yahoo Finance (one batched quote "
+    "call for the whole index; universe and GICS sectors from Wikipedia). "
+    "ROE, debt/equity, price/FCF, margins and 6-month return come from a "
+    "TradingView scan and are best-effort — if that scan fails, the app "
+    "keeps working on Yahoo data alone. Year-on-year revenue growth is not "
+    "available from either source without a login, so it is not a filter."
+)
