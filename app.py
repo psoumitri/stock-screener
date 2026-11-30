@@ -20,7 +20,8 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from data import fetch_tv_enrichment, fetch_universe, fetch_yahoo
+from data import (fetch_tv_enrichment, fetch_tv_full, fetch_universe,
+                   fetch_yahoo)
 
 ALL_SECTORS = "All sectors"
 
@@ -69,38 +70,69 @@ try:
         universe = fetch_universe()
         yahoo = fetch_yahoo(universe["ticker"].tolist())
         fetched_at = datetime.datetime.now(datetime.timezone.utc)
-except Exception as exc:  # noqa: BLE001 — friendly error, never hang
-    st.error(
-        "Could not fetch data from Yahoo Finance. "
-        f"Please try Refresh in a minute. ({exc})"
-    )
-    st.stop()
+    source = "yahoo"
+except Exception as exc:  # noqa: BLE001 — fall back to TradingView
+    yahoo = None
+    yahoo_error = exc
 
-try:
-    with st.spinner("Adding cash-flow and quality data…"):
-        tv = fetch_tv_enrichment()
-    enriched = True
-except Exception as exc:  # noqa: BLE001 — degrade, don't die
-    tv = None
-    enriched = False
-    enrich_error = exc
+if yahoo is not None:
+    try:
+        with st.spinner("Adding cash-flow and quality data…"):
+            tv = fetch_tv_enrichment()
+        enriched = True
+    except Exception as exc:  # noqa: BLE001 — degrade, don't die
+        tv = None
+        enriched = False
+        enrich_error = exc
+    df = universe.merge(yahoo, on="ticker", how="left", suffixes=("", "_yahoo"))
+    if enriched:
+        df = df.merge(tv, on="ticker", how="left")
+        df["fcf_yield"] = df["fcf"] / df["market_cap"] * 100
+else:
+    # Yahoo refused the connection (it 401s from some shared cloud IPs).
+    # One TradingView scan can supply the whole table instead — the only
+    # casualty is the 52-week change column.
+    try:
+        with st.spinner("Yahoo refused the connection — "
+                         "loading the table from TradingView instead…"):
+            tv_full = fetch_tv_full()
+        source = "tradingview"
+        enriched = True
+        df = universe.merge(tv_full, on="ticker", how="left")
+        df["fcf_yield"] = df["fcf"] / df["market_cap"] * 100
+        fetched_at = datetime.datetime.now(datetime.timezone.utc)
+    except Exception as exc:  # noqa: BLE001 — both sources down: stop
+        st.error(
+            "Could not fetch data from Yahoo Finance "
+            f"({yahoo_error}) or TradingView ({exc}). "
+            "Please try Refresh in a minute."
+        )
+        st.stop()
 
-df = universe.merge(yahoo, on="ticker", how="left", suffixes=("", "_yahoo"))
-if enriched:
-    df = df.merge(tv, on="ticker", how="left")
-    df["fcf_yield"] = df["fcf"] / df["market_cap"] * 100
 df["vs_52w_high"] = (df["price"] / df["high_52w"] - 1) * 100
 df["market_cap_bn"] = df["market_cap"] / 1e9
 df["ret_6m"] = df["ret_6m"] if enriched else df["ret_52w"]
 
-st.caption(
-    f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC · "
-    f"{len(df)} stocks · Primary source: Yahoo Finance (one batched quote "
-    f"call). {'Enriched with TradingView (ROE, debt, price/FCF, margins, '
-    f'6m return).' if enriched else 'TradingView enrichment failed to load '
-    f'(' + str(enrich_error) + ') — showing Yahoo data only.'}"
-)
-if not enriched:
+if source == "yahoo":
+    st.caption(
+        f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC · "
+        f"{len(df)} stocks · Primary source: Yahoo Finance (one batched quote "
+        f"call). {'Enriched with TradingView (ROE, debt, price/FCF, margins, '
+        f'6m return).' if enriched else 'TradingView enrichment failed to load '
+        f'(' + str(enrich_error) + ') — showing Yahoo data only.'}"
+    )
+else:
+    st.warning(
+        "Yahoo Finance refused the connection from this server "
+        f"({yahoo_error}), so this table is TradingView data. Forward P/E "
+        "is price ÷ next-fiscal-year forecast EPS, and the 52-week change "
+        "column is unavailable."
+    )
+    st.caption(
+        f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC · "
+        f"{len(df)} stocks · Source: TradingView (Yahoo fallback)."
+    )
+if source == "yahoo" and not enriched:
     st.warning(
         "Cash-flow and quality data (ROE, debt/equity, price/FCF, margins) "
         "could not be loaded, so those filters are hidden. Valuation, "
@@ -176,8 +208,10 @@ tab_results, tab_sectors = st.tabs(["Results", "Sector summary"])
 with tab_results:
     st.subheader(f"{len(out)} of {len(df)} stocks pass", divider=True)
     cols_show = ["ticker", "company", "sector", "price", "market_cap_bn",
-                 "fwd_pe", "pe_ttm", "p_book", "div_yield", "ret_6m",
-                 "ret_52w", "vs_52w_high"]
+                 "fwd_pe", "pe_ttm", "p_book", "div_yield", "ret_6m"]
+    if "ret_52w" in df.columns:  # absent in TradingView fallback mode
+        cols_show.append("ret_52w")
+    cols_show.append("vs_52w_high")
     if enriched:
         cols_show += ["p_fcf", "fcf_yield", "roe", "op_margin", "debt_equity"]
     show = out[cols_show].copy().rename(columns={
@@ -248,8 +282,9 @@ with tab_sectors:
                "using GICS sectors from Wikipedia.")
     agg = {"stocks": ("ticker", "count"),
            "median_fwd_pe": ("fwd_pe", "median"),
-           "median_div_yield": ("div_yield", "median"),
-           "median_52w_change": ("ret_52w", "median")}
+           "median_div_yield": ("div_yield", "median")}
+    if "ret_52w" in df.columns:  # absent in TradingView fallback mode
+        agg["median_52w_change"] = ("ret_52w", "median")
     if enriched:
         agg["median_roe"] = ("roe", "median")
         agg["median_pfcf"] = ("p_fcf", "median")
@@ -280,6 +315,10 @@ st.caption(
     "call for the whole index; universe and GICS sectors from Wikipedia). "
     "ROE, debt/equity, price/FCF, margins and 6-month return come from a "
     "TradingView scan and are best-effort — if that scan fails, the app "
-    "keeps working on Yahoo data alone. Year-on-year revenue growth is not "
-    "available from either source without a login, so it is not a filter."
+    "keeps working on Yahoo data alone. If Yahoo itself refuses the "
+    "connection (it 401s from some shared cloud IPs), the whole table "
+    "comes from TradingView instead, with forward P/E as price ÷ "
+    "next-fiscal-year forecast EPS and no 52-week change column. "
+    "Year-on-year revenue growth is not available from either source "
+    "without a login, so it is not a filter."
 )
