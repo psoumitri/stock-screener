@@ -48,6 +48,10 @@ TV_FIELDS = ["name", "return_on_equity", "debt_to_equity",
              "gross_margin_ttm", "free_cash_flow_ttm",
              "Perf.6M", "Perf.3M"]
 
+# NOTE 2026-12-01: Streamlit Cloud served a stale data.py after the
+# rebalancing push (live app.py imported names the deployed data.py did
+# not have, though main was correct). This comment forces a clean
+# redeploy from current main.
 # --- S&P 500 index-rebalancing constants --------------------------------
 # From the S&P Dow Jones Indices U.S. Indices Methodology (July 2026).
 # These are the ADDITION thresholds; a member that later falls below
