@@ -30,7 +30,15 @@ Sibling of the [bond screener](https://sp-bond-screener.streamlit.app/)
 - **Results.** Sortable table, a forward P/E vs ROE scatter (sized by
   market cap, coloured by sector), a sector summary tab (median
   valuation, profitability, yield and momentum per sector), and a CSV
-  download.
+  download. The table has a per-column heatmap (green = attractive on a
+  value screen: cheap valuation, strong profitability) and the Ticker
+  and Company columns stay pinned on the left when you scroll right.
+- **Fallen angels.** A separate tab for former darlings: big
+  (market cap ≥ $10bn), still-profitable (ROE ≥ 12%, operating margin
+  ≥ 10%) companies down ≥ 25% from their 52-week high, with a negative
+  6-month return, now trading below the index median forward P/E. The
+  fall and ROE cut-offs are adjustable in the tab. A watchlist, not a
+  buy list — check *why* it fell before anything else.
 
 ## Data source — and its honest limits
 
