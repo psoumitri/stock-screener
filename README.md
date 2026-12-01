@@ -44,6 +44,28 @@ Sibling of the [bond screener](https://sp-bond-screener.streamlit.app/)
   6-month return, now trading below the index median forward P/E. The
   fall and ROE cut-offs are adjustable in the tab. A watchlist, not a
   buy list — check *why* it fell before anything else.
+- **Index rebalancing.** A fourth tab for S&P 500 membership changes,
+  built from the published S&P Dow Jones Indices methodology (U.S.
+  Indices Methodology, July 2026). It shows the next quarterly
+  share/float update date (third Friday of March/June/September/
+  December, effective the following Monday), a **removal watchlist**
+  of the 15 members most likely to be displaced (score 0–100: 60 pts
+  small size, 25 pts negative trailing earnings, 15 pts falling
+  6-month return), and an **addition watchlist** of non-members
+  passing six numeric gates — market cap ≥ $22.7bn, float-adjusted
+  market cap ≥ $11.35bn, free float (IWF) ≥ 0.10, float-adjusted
+  liquidity ratio ≥ 0.75, trailing diluted EPS > 0, ≥ 250,000 shares
+  traded a month — scored 0–100 on size, earnings yield and liquidity
+  headroom, plus a near-miss list of names failing exactly one gate.
+  Candidates come from one TradingView scan of the whole US market
+  (market cap ≥ $15bn, NYSE/NASDAQ/AMEX, common stock, primary
+  listing only), cached 1 day. The tab states the key nuance plainly:
+  the S&P 500 has **no scheduled reconstitution** — the committee
+  changes members as needed, usually on mergers — the tests apply to
+  additions only, and scores are model estimates, not S&P's view.
+  Domicile (US incorporation) and the 12-month IPO seasoning are
+  **not screened**, so a pass means "passes the numeric tests", not
+  "eligible".
 
 ## Data source — and its honest limits
 
