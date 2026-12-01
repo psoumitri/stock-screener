@@ -20,8 +20,10 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from data import (fetch_tv_enrichment, fetch_tv_full, fetch_universe,
-                   fetch_yahoo)
+from data import (SP500_ADD_MCAP_MIN, addition_watchlist,
+                   fetch_tv_candidates, fetch_tv_enrichment, fetch_tv_full,
+                   fetch_universe, fetch_yahoo, next_sp500_share_update,
+                   removal_scores)
 
 ALL_SECTORS = "All sectors"
 
@@ -220,6 +222,9 @@ COLUMN_LABELS = {
     "p_fcf": "Price/FCF", "fcf_yield": "FCF yield (%)",
     "roe": "ROE (%)", "op_margin": "Op margin (%)",
     "debt_equity": "Debt/equity",
+    "vs_threshold": "vs $22.7bn (×)", "removal_score": "Removal score",
+    "addition_score": "Addition score", "gates": "Gates passed",
+    "failed_gate": "Failed gate",
 }
 
 TABLE_CONFIG = {
@@ -239,15 +244,28 @@ TABLE_CONFIG = {
     "6m return (%)": st.column_config.NumberColumn(format="%.1f"),
     "52w change (%)": st.column_config.NumberColumn(format="%.1f"),
     "vs 52w high (%)": st.column_config.NumberColumn(format="%.1f"),
+    "vs $22.7bn (×)": st.column_config.NumberColumn(format="%.2f"),
+    "Removal score": st.column_config.NumberColumn(format="%.0f"),
+    "Addition score": st.column_config.NumberColumn(format="%.0f"),
+    "Gates passed": st.column_config.TextColumn("Gates passed"),
+    "Failed gate": st.column_config.TextColumn("Failed gate"),
 }
 
 # Green = attractive. Valuation and leverage read "lower is better";
-# profitability, cash flow and returns read "higher is better". Price,
-# market cap and "vs 52w high" are left uncoloured (not value signals).
+# profitability, cash flow and returns read "higher is better". "vs 52w
+# high" reads "lower is better" too: a deeper fall from the high is the
+# cheap signal, and it is the defining column of the Fallen angels tab.
+# Price and market cap stay uncoloured (a $5 stock is not cheaper than
+# a $500 one, and size is not a value signal). The sector summary uses
+# the same sets with its "Median …" column names.
 HEATMAP_LOWER_BETTER = {"Forward P/E", "Trailing P/E", "Price/book",
-                        "Price/FCF", "Debt/equity"}
+                        "Price/FCF", "Debt/equity", "vs 52w high (%)",
+                        "Median forward P/E", "Median price/FCF",
+                        "Removal score"}
 HEATMAP_HIGHER_BETTER = {"FCF yield (%)", "ROE (%)", "Op margin (%)",
-                         "Div yield (%)", "6m return (%)", "52w change (%)"}
+                         "Div yield (%)", "6m return (%)", "52w change (%)",
+                         "Median ROE (%)", "Median div yield (%)",
+                         "Median 52w change (%)", "Addition score"}
 
 
 def _heat_color(t: float, reverse: bool = False) -> str:
@@ -316,8 +334,8 @@ def render_stock_table(frame, cols_show):
 
 
 # --- Results ---------------------------------------------------------------
-tab_results, tab_angels, tab_sectors = st.tabs(
-    ["Results", "Fallen angels", "Sector summary"])
+tab_results, tab_angels, tab_sectors, tab_rebal = st.tabs(
+    ["Results", "Fallen angels", "Sector summary", "Index rebalancing"])
 with tab_results:
     st.subheader(f"{len(out)} of {len(df)} stocks pass", divider=True)
     show = render_stock_table(out, result_columns(out))
@@ -437,8 +455,153 @@ with tab_sectors:
     if enriched:
         fmt["Median ROE (%)"] = st.column_config.NumberColumn(format="%.1f")
         fmt["Median price/FCF"] = st.column_config.NumberColumn(format="%.1f")
-    st.dataframe(summary, use_container_width=True, hide_index=True,
+    st.dataframe(_heatmap(summary), use_container_width=True, hide_index=True,
                  column_config=fmt)
+
+with tab_rebal:
+    st.subheader("Index rebalancing", divider=True)
+    third_friday, effective_monday = next_sp500_share_update()
+    st.write(
+        "Who gets in and out of the S&P 500, and when — built from the "
+        "published S&P Dow Jones Indices methodology, not from a black box."
+    )
+    st.info(
+        f"**Next quarterly share/float update: Friday "
+        f"{third_friday:%d %B %Y}** (new shares effective Monday "
+        f"{effective_monday:%d %B %Y}). Announcements typically come about "
+        f"a week before. **But note: the S&P 500 has no scheduled "
+        f"reconstitution.** The Index Committee changes members as needed, "
+        f"at any time — most changes are driven by mergers, not by a "
+        f"calendar. The eligibility tests below apply to **additions only**: "
+        f"a member that shrinks or posts a loss is not automatically "
+        f"removed. Passing the tests makes a company eligible, not "
+        f"selected — and no model can predict committee discretion or M&A. "
+        f"The scores here are our transparent model estimates, not S&P's "
+        f"view."
+    )
+
+    # --- Removal watchlist: current members most likely to be swapped out
+    st.subheader("Removal watchlist — members at risk", divider=True)
+    st.write(
+        "When a larger eligible company needs a seat, the committee swaps "
+        "out a small member — usually a small, loss-making, falling one. "
+        "Removal score (0–100) = 60 pts for small size (smallest member "
+        "scores highest), 25 pts for negative trailing earnings, 15 pts "
+        "for a falling 6-month return. A high score means 'most likely to "
+        "be displaced', not 'will be removed'."
+    )
+    removal = removal_scores(df)
+    watch = removal.sort_values(
+        ["removal_score", "market_cap"], ascending=[False, True]).head(15)
+    removal_show = render_stock_table(
+        watch, ["ticker", "company", "sector", "market_cap_bn",
+                "vs_threshold", "pe_ttm", "ret_6m", "removal_score"])
+    st.download_button(
+        "Download removal watchlist as CSV",
+        removal_show.to_csv(index=False).encode("utf-8"),
+        file_name="sp500_removal_watchlist.csv",
+        mime="text/csv",
+    )
+
+    # --- Addition watchlist: non-members passing the numeric gates
+    st.subheader("Addition watchlist — candidates for a seat", divider=True)
+    st.write(
+        "Non-members from one TradingView scan of the whole US market "
+        "(market cap ≥ $15bn, NYSE/NASDAQ/AMEX, common stock, primary "
+        "listing). 'Passes the numeric tests' is not 'eligible': domicile "
+        "(US incorporation) and the 12-month IPO seasoning are **not "
+        "screened** — no free data field carries them — and several large "
+        "names below are incorporated outside the US, so they would fail "
+        "the domicile test despite passing the numbers."
+    )
+    try:
+        candidates = fetch_tv_candidates()
+        cand = candidates[
+            ~candidates["ticker"].isin(set(universe["ticker"]))].copy()
+        cand["market_cap_bn"] = cand["market_cap"] / 1e9
+        passing, near = addition_watchlist(cand)
+        st.write(
+            f"{len(passing)} of {len(cand)} non-members pass all six "
+            f"numeric gates. Addition score (0–100) = 40 pts for size "
+            f"(log-scaled vs $22.7bn), 30 pts for earnings yield, 30 pts "
+            f"for liquidity headroom."
+        )
+        if len(passing):
+            top_add = passing.sort_values(
+                ["addition_score", "market_cap"],
+                ascending=[False, False]).head(15)
+            add_show = render_stock_table(
+                top_add, ["ticker", "company", "sector", "market_cap_bn",
+                          "pe_ttm", "addition_score", "gates"])
+            st.download_button(
+                "Download addition watchlist as CSV",
+                add_show.to_csv(index=False).encode("utf-8"),
+                file_name="sp500_addition_watchlist.csv",
+                mime="text/csv",
+            )
+        else:
+            st.info("No non-member passes all six gates right now.")
+        if len(near):
+            st.subheader("Near misses — failing exactly one gate",
+                         divider=True)
+            near_show = render_stock_table(
+                near.sort_values("market_cap", ascending=False).head(8),
+                ["ticker", "company", "sector", "market_cap_bn",
+                 "pe_ttm", "failed_gate"])
+            st.download_button(
+                "Download near misses as CSV",
+                near_show.to_csv(index=False).encode("utf-8"),
+                file_name="sp500_addition_near_misses.csv",
+                mime="text/csv",
+            )
+    except Exception as exc:  # noqa: BLE001 — degrade, don't die
+        st.warning(
+            "Could not load the candidate scan from TradingView "
+            f"({exc}). The removal watchlist above still works; "
+            "try Refresh in a minute."
+        )
+
+    with st.expander("Methodology — how the scores are built"):
+        st.markdown(
+            "**Addition eligibility (S&P Dow Jones Indices, U.S. Indices "
+            "Methodology, July 2026). All six gates must pass:**\n"
+            "- Total company market cap ≥ **$22.7bn** (set 1 July 2025, "
+            "reviewed quarterly)\n"
+            "- Float-adjusted market cap ≥ **$11.35bn** (50% of the "
+            "threshold); investable weight factor (free float) ≥ **0.10**\n"
+            "- Float-adjusted liquidity ratio ≥ **0.75** (annual dollar "
+            "value traded / float-adjusted market cap)\n"
+            "- ≥ **250,000 shares** traded in each of the six months "
+            "before evaluation\n"
+            "- Positive GAAP net income from continuing operations in the "
+            "most recent quarter **and** the sum of the last four quarters\n"
+            "- IPO seasoning ≥ **12 months** (no exceptions since June "
+            "2026, including for MegaCaps); US-domiciled, SEC-reporting, "
+            "listed on NYSE/Nasdaq/Cboe BZX; single share class for new "
+            "members\n\n"
+            "**How the gates are tested here (free, unauthenticated data):** "
+            "market cap and price from TradingView; float market cap = "
+            "float shares × price; IWF ≈ float market cap / total market "
+            "cap (TradingView's 'shares_outstanding' is blank without a "
+            "login); liquidity ≈ 30-day average daily volume × price × "
+            "252 / float market cap; monthly volume ≈ 30-day average "
+            "volume × 21 trading days; the GAAP earnings test is proxied "
+            "by trailing diluted EPS > 0 — it is a proxy, not GAAP net "
+            "income. **Not screened at all:** domicile, IPO seasoning, "
+            "sector balance, and committee discretion.\n\n"
+            "**Removal score (0–100):** 60 pts size (smallest member "
+            "scores highest), 25 pts negative trailing earnings, 15 pts "
+            "falling 6-month return. **Addition score (0–100, passers "
+            "only):** 40 pts size (log10 of market cap / $22.7bn, capped "
+            "at $227bn), 30 pts earnings yield (1 / trailing P/E, capped "
+            "at 8%), 30 pts liquidity headroom (ratio 0.75 → 0, 3.0 → 30).\n\n"
+            "**Recent changes for context:** September 2026 added Bloom "
+            "Energy and Illumina, removed Molson Coors, Trade Desk and "
+            "Builders FirstSource; June 2026 added Marvell and Flex. "
+            "Other indices work differently — the Nasdaq-100 "
+            "reconstitutes annually in December, the Russell indexes "
+            "annually in June — and are not covered here yet."
+        )
 
 st.caption(
     "Not investment advice. Primary data: Yahoo Finance (one batched quote "
@@ -450,5 +613,8 @@ st.caption(
     "comes from TradingView instead, with forward P/E as price ÷ "
     "next-fiscal-year forecast EPS and no 52-week change column. "
     "Year-on-year revenue growth is not available from either source "
-    "without a login, so it is not a filter."
+    "without a login, so it is not a filter. The Index rebalancing tab "
+    "adds S&P 500 addition/removal watchlists built from the published "
+    "S&P methodology — scores are transparent model estimates, not "
+    "S&P's view, and domicile and IPO seasoning are not screened."
 )
