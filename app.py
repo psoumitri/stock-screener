@@ -203,47 +203,121 @@ if s["ret6m_min"] > WIDE["ret6m_min"]:
 if s["from52w_max"] < WIDE["from52w_max"]:
     out = out[out["vs_52w_high"] >= -s["from52w_max"]]
 
+# --- Shared table presentation -------------------------------------------
+# One display format for every stock table: pinned Ticker/Company so the
+# stock stays identified when scrolling right, and a per-column heatmap
+# (green = attractive on a value screen) like the old sp-finance app.
+COLUMN_LABELS = {
+    "ticker": "Ticker", "company": "Company", "sector": "Sector",
+    "price": "Price ($)", "market_cap_bn": "Market cap ($bn)",
+    "fwd_pe": "Forward P/E", "pe_ttm": "Trailing P/E",
+    "p_book": "Price/book", "div_yield": "Div yield (%)",
+    "ret_6m": "6m return (%)", "ret_52w": "52w change (%)",
+    "vs_52w_high": "vs 52w high (%)",
+    "p_fcf": "Price/FCF", "fcf_yield": "FCF yield (%)",
+    "roe": "ROE (%)", "op_margin": "Op margin (%)",
+    "debt_equity": "Debt/equity",
+}
+
+TABLE_CONFIG = {
+    "Ticker": st.column_config.TextColumn("Ticker", pinned=True),
+    "Company": st.column_config.TextColumn("Company", pinned=True),
+    "Price ($)": st.column_config.NumberColumn(format="$%.2f"),
+    "Market cap ($bn)": st.column_config.NumberColumn(format="%.1f"),
+    "Forward P/E": st.column_config.NumberColumn(format="%.1f"),
+    "Trailing P/E": st.column_config.NumberColumn(format="%.1f"),
+    "Price/book": st.column_config.NumberColumn(format="%.2f"),
+    "Price/FCF": st.column_config.NumberColumn(format="%.1f"),
+    "FCF yield (%)": st.column_config.NumberColumn(format="%.1f"),
+    "ROE (%)": st.column_config.NumberColumn(format="%.1f"),
+    "Div yield (%)": st.column_config.NumberColumn(format="%.2f"),
+    "Op margin (%)": st.column_config.NumberColumn(format="%.1f"),
+    "Debt/equity": st.column_config.NumberColumn(format="%.2f"),
+    "6m return (%)": st.column_config.NumberColumn(format="%.1f"),
+    "52w change (%)": st.column_config.NumberColumn(format="%.1f"),
+    "vs 52w high (%)": st.column_config.NumberColumn(format="%.1f"),
+}
+
+# Green = attractive. Valuation and leverage read "lower is better";
+# profitability, cash flow and returns read "higher is better". Price,
+# market cap and "vs 52w high" are left uncoloured (not value signals).
+HEATMAP_LOWER_BETTER = {"Forward P/E", "Trailing P/E", "Price/book",
+                        "Price/FCF", "Debt/equity"}
+HEATMAP_HIGHER_BETTER = {"FCF yield (%)", "ROE (%)", "Op margin (%)",
+                         "Div yield (%)", "6m return (%)", "52w change (%)"}
+
+
+def _heat_color(t: float, reverse: bool = False) -> str:
+    """Soft RdYlGn background for a 0..1 score (no matplotlib needed)."""
+    if reverse:
+        t = 1.0 - t
+    # Stops: red -> pale yellow -> green, blended toward white for readability.
+    stops = [(215, 48, 39), (255, 255, 191), (26, 152, 80)]
+    if t <= 0.5:
+        a, b, f = stops[0], stops[1], t / 0.5
+    else:
+        a, b, f = stops[1], stops[2], (t - 0.5) / 0.5
+    rgb = [round(a[i] + (b[i] - a[i]) * f) for i in range(3)]
+    rgb = [round(0.45 * c + 0.55 * 255) for c in rgb]
+    return f"background-color: #{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+
+
+def _heatmap(show):
+    """Per-column green/red heatmap on a display frame (robust to outliers)."""
+    def _col_style(series, lower_better):
+        vals = series.dropna()
+        if vals.nunique() <= 1:
+            return [""] * len(series)
+        lo, hi = vals.quantile(0.05), vals.quantile(0.95)
+        if lo == hi:
+            return [""] * len(series)
+        out = []
+        for v in series:
+            if pd.isna(v):
+                out.append("")
+            else:
+                t = min(max((v - lo) / (hi - lo), 0.0), 1.0)
+                out.append(_heat_color(t, reverse=lower_better))
+        return out
+
+    styled = show.style
+    for col in show.columns:
+        if col in HEATMAP_LOWER_BETTER:
+            styled = styled.apply(_col_style, subset=[col], lower_better=True)
+        elif col in HEATMAP_HIGHER_BETTER:
+            styled = styled.apply(_col_style, subset=[col], lower_better=False)
+    return styled
+
+
+def result_columns(frame) -> list:
+    """Display columns for a stock table, in order."""
+    cols = ["ticker", "company", "sector", "price", "market_cap_bn",
+            "fwd_pe", "pe_ttm", "p_book", "div_yield", "ret_6m"]
+    if "ret_52w" in frame.columns:  # absent in TradingView fallback mode
+        cols.append("ret_52w")
+    cols.append("vs_52w_high")
+    if enriched:
+        cols += ["p_fcf", "fcf_yield", "roe", "op_margin", "debt_equity"]
+    return cols
+
+
+def render_stock_table(frame, cols_show):
+    """Render a stock table with heatmap + pinned Ticker/Company.
+
+    Returns the plain (unstyled) display frame for CSV download.
+    """
+    show = frame[cols_show].copy().rename(columns=COLUMN_LABELS)
+    st.dataframe(_heatmap(show), use_container_width=True, hide_index=True,
+                 column_config=TABLE_CONFIG)
+    return show
+
+
 # --- Results ---------------------------------------------------------------
-tab_results, tab_sectors = st.tabs(["Results", "Sector summary"])
+tab_results, tab_angels, tab_sectors = st.tabs(
+    ["Results", "Fallen angels", "Sector summary"])
 with tab_results:
     st.subheader(f"{len(out)} of {len(df)} stocks pass", divider=True)
-    cols_show = ["ticker", "company", "sector", "price", "market_cap_bn",
-                 "fwd_pe", "pe_ttm", "p_book", "div_yield", "ret_6m"]
-    if "ret_52w" in df.columns:  # absent in TradingView fallback mode
-        cols_show.append("ret_52w")
-    cols_show.append("vs_52w_high")
-    if enriched:
-        cols_show += ["p_fcf", "fcf_yield", "roe", "op_margin", "debt_equity"]
-    show = out[cols_show].copy().rename(columns={
-        "ticker": "Ticker", "company": "Company", "sector": "Sector",
-        "price": "Price ($)", "market_cap_bn": "Market cap ($bn)",
-        "fwd_pe": "Forward P/E", "pe_ttm": "Trailing P/E",
-        "p_book": "Price/book", "div_yield": "Div yield (%)",
-        "ret_6m": "6m return (%)", "ret_52w": "52w change (%)",
-        "vs_52w_high": "vs 52w high (%)",
-        "p_fcf": "Price/FCF", "fcf_yield": "FCF yield (%)",
-        "roe": "ROE (%)", "op_margin": "Op margin (%)",
-        "debt_equity": "Debt/equity",
-    })
-    st.dataframe(
-        show, use_container_width=True, hide_index=True,
-        column_config={
-            "Price ($)": st.column_config.NumberColumn(format="$%.2f"),
-            "Market cap ($bn)": st.column_config.NumberColumn(format="%.1f"),
-            "Forward P/E": st.column_config.NumberColumn(format="%.1f"),
-            "Trailing P/E": st.column_config.NumberColumn(format="%.1f"),
-            "Price/book": st.column_config.NumberColumn(format="%.2f"),
-            "Price/FCF": st.column_config.NumberColumn(format="%.1f"),
-            "FCF yield (%)": st.column_config.NumberColumn(format="%.1f"),
-            "ROE (%)": st.column_config.NumberColumn(format="%.1f"),
-            "Div yield (%)": st.column_config.NumberColumn(format="%.2f"),
-            "Op margin (%)": st.column_config.NumberColumn(format="%.1f"),
-            "Debt/equity": st.column_config.NumberColumn(format="%.2f"),
-            "6m return (%)": st.column_config.NumberColumn(format="%.1f"),
-            "52w change (%)": st.column_config.NumberColumn(format="%.1f"),
-            "vs 52w high (%)": st.column_config.NumberColumn(format="%.1f"),
-        },
-    )
+    show = render_stock_table(out, result_columns(out))
     st.download_button(
         "Download results as CSV",
         show.to_csv(index=False).encode("utf-8"),
@@ -275,6 +349,59 @@ with tab_results:
         st.plotly_chart(fig, use_container_width=True)
     else:
         st.info("No stocks in the current selection fit the chart ranges.")
+
+with tab_angels:
+    st.subheader("Fallen angels", divider=True)
+    st.write(
+        "In bonds, a fallen angel is a borrower downgraded from investment "
+        "grade to junk. For stocks, this section borrows the idea: a big, "
+        "still-profitable company whose shares have fallen hard from their "
+        "highs and now trade cheaply — a former darling, not a broken business."
+    )
+    med_pe = df["fwd_pe"].median()
+    st.markdown(
+        "A stock qualifies when **all** of these hold:\n"
+        "- **Down ≥ 25% from its 52-week high** — the fall (adjustable below)\n"
+        "- **6-month return is negative** — the fall is recent, not one bad day\n"
+        "- **ROE ≥ 12%** — still a quality business (adjustable below)\n"
+        "- **Operating margin ≥ 10%** — still profitable\n"
+        f"- **Forward P/E below the index median ({med_pe:.1f}x today)** — now cheap\n"
+        "- **Market cap ≥ $10bn** — a real, established name\n"
+        "\nThis is a watchlist, not a buy list: a cheap fallen angel can keep "
+        "falling if the reason for the fall is structural. Check *why* it fell "
+        "before anything else."
+    )
+    if not enriched:
+        st.info(
+            "Fallen angels need ROE and margins from the TradingView "
+            "enrichment, which failed to load — showing Yahoo data only, "
+            "so this section is unavailable right now."
+        )
+    else:
+        a1, a2 = st.columns(2)
+        dd_min = a1.slider("Minimum fall from 52-week high (%)",
+                           10, 50, 25, step=5)
+        roe_min = a2.slider("Minimum ROE (%)", 0, 30, 12, step=1)
+        angels = df[
+            (df["vs_52w_high"] <= -dd_min)
+            & (df["ret_6m"] < 0)
+            & (df["roe"] >= roe_min)
+            & (df["op_margin"] >= 10)
+            & (df["fwd_pe"] < med_pe)
+            & (df["market_cap_bn"] >= 10)
+        ].sort_values("vs_52w_high")
+        st.subheader(f"{len(angels)} fallen angels", divider=True)
+        if len(angels):
+            angels_show = render_stock_table(angels, result_columns(angels))
+            st.download_button(
+                "Download fallen angels as CSV",
+                angels_show.to_csv(index=False).encode("utf-8"),
+                file_name="sp500_fallen_angels.csv",
+                mime="text/csv",
+            )
+        else:
+            st.info("No stocks meet the definition at these settings — "
+                    "try a smaller fall or a lower ROE.")
 
 with tab_sectors:
     st.subheader("Sector summary", divider=True)
