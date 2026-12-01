@@ -55,3 +55,38 @@ try:
           [["ticker", "price", "fwd_pe", "div_yield"]].to_string(index=False))
 except Exception as exc:  # noqa: BLE001
     print(f"TradingView FULL fallback FAILED: {exc}")
+
+t0 = time.time()
+try:
+    from data import addition_watchlist, fetch_tv_candidates, removal_scores
+    cand = fetch_tv_candidates()
+    print(f"TradingView candidates: rows={len(cand)} "
+          f"elapsed={round(time.time() - t0, 1)}s")
+    print("candidate null %:")
+    print((cand[["pe_ttm", "eps_ttm", "float_shares_outstanding",
+                 "average_volume_30d_calc"]]
+           .isna().mean() * 100).round(1).to_string())
+    non_members = cand[~cand["ticker"].isin(set(universe["ticker"]))]
+    passing, near = addition_watchlist(non_members)
+    print(f"non-members={len(non_members)}; pass all gates={len(passing)}; "
+          f"near misses (5/6)={len(near)}")
+    print("top passers:")
+    print(passing.sort_values("addition_score", ascending=False).head(5)
+          [["ticker", "company", "market_cap", "pe_ttm",
+            "addition_score"]].to_string(index=False))
+    print("top near misses:")
+    print(near.sort_values("market_cap", ascending=False).head(5)
+          [["ticker", "company", "market_cap",
+            "failed_gate"]].to_string(index=False))
+    rem = None
+    if "ret_6m" in merged.columns and "pe_ttm" in merged.columns:
+        rem = removal_scores(merged)
+    if rem is not None:
+        print("top removal risks:")
+        print(rem.sort_values("removal_score", ascending=False).head(5)
+              [["ticker", "company", "market_cap", "pe_ttm",
+                "removal_score"]].to_string(index=False))
+    else:
+        print("removal scores skipped: ret_6m/pe_ttm missing")
+except Exception as exc:  # noqa: BLE001
+    print(f"Candidate scan FAILED: {exc}")
