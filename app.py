@@ -151,16 +151,19 @@ for col, name in zip(cols, PRESETS):
         st.rerun()
 
 # --- Filters ---------------------------------------------------------------
-st.subheader("Filters", divider=True)
-# GICS sectors from Wikipedia; never sort a mix of text and blanks.
-sectors = sorted(s for s in df["sector"].dropna().unique().tolist()
-                 if isinstance(s, str))
-chosen_sectors = st.multiselect(
-    "Sectors:",
-    options=[ALL_SECTORS] + sectors,
-    default=[ALL_SECTORS],
-    help="Pick one or more sectors, or leave 'All sectors' selected for the whole index.",
-)
+# Collapsible, so the tables get the full screen on small devices (iPad) —
+# tap "Filters" to hide the sector picker. The sidebar sliders collapse
+# separately via the sidebar's own arrow.
+with st.expander("Filters", expanded=True):
+    # GICS sectors from Wikipedia; never sort a mix of text and blanks.
+    sectors = sorted(s for s in df["sector"].dropna().unique().tolist()
+                     if isinstance(s, str))
+    chosen_sectors = st.multiselect(
+        "Sectors:",
+        options=[ALL_SECTORS] + sectors,
+        default=[ALL_SECTORS],
+        help="Pick one or more sectors, or leave 'All sectors' selected for the whole index.",
+    )
 
 f = st.sidebar
 f.header("Filters")
