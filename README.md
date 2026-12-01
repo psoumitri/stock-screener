@@ -33,8 +33,11 @@ Sibling of the [bond screener](https://sp-bond-screener.streamlit.app/)
   market cap, coloured by sector), a sector summary tab (median
   valuation, profitability, yield and momentum per sector), and a CSV
   download. The table has a per-column heatmap (green = attractive on a
-  value screen: cheap valuation, strong profitability) and the Ticker
-  and Company columns stay pinned on the left when you scroll right.
+  value screen: cheap valuation, strong profitability, deeper fall from
+  the 52-week high); only Ticker, Company, Sector, Price and market cap
+  stay plain, and the sector summary's median columns are heatmapped
+  the same way. The Ticker and Company columns stay pinned on the left
+  when you scroll right.
 - **Fallen angels.** A separate tab for former darlings: big
   (market cap ≥ $10bn), still-profitable (ROE ≥ 12%, operating margin
   ≥ 10%) companies down ≥ 25% from their 52-week high, with a negative
