@@ -26,7 +26,9 @@ Sibling of the [bond screener](https://sp-bond-screener.streamlit.app/)
   price/FCF, ROE, debt/equity, dividend yield, operating margin,
   market cap, 6-month return and distance from the 52-week high —
   plus a sector multi-select with **All sectors** first and selected
-  by default.
+  by default. The sector picker lives in a collapsible "Filters"
+  section above the tables, so it can be hidden for more table space
+  on small screens.
 - **Results.** Sortable table, a forward P/E vs ROE scatter (sized by
   market cap, coloured by sector), a sector summary tab (median
   valuation, profitability, yield and momentum per sector), and a CSV
