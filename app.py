@@ -24,6 +24,7 @@ from data import (SP500_ADD_MCAP_MIN, addition_watchlist,
                    fetch_tv_candidates, fetch_tv_enrichment, fetch_tv_full,
                    fetch_universe, fetch_yahoo, next_sp500_share_update,
                    removal_scores)
+from events import latest_report_path, list_reports, load_state
 
 ALL_SECTORS = "All sectors"
 
@@ -334,8 +335,9 @@ def render_stock_table(frame, cols_show):
 
 
 # --- Results ---------------------------------------------------------------
-tab_results, tab_angels, tab_sectors, tab_rebal = st.tabs(
-    ["Results", "Fallen angels", "Sector summary", "Index rebalancing"])
+tab_results, tab_angels, tab_sectors, tab_rebal, tab_events = st.tabs(
+    ["Results", "Fallen angels", "Sector summary", "Index rebalancing",
+     "Event opportunities"])
 with tab_results:
     st.subheader(f"{len(out)} of {len(df)} stocks pass", divider=True)
     show = render_stock_table(out, result_columns(out))
@@ -603,6 +605,104 @@ with tab_rebal:
             "annually in June — and are not covered here yet."
         )
 
+with tab_events:
+    st.subheader("Event opportunities", divider=True)
+    st.write(
+        "Innovation-recognition ideas: companies whose technology solves "
+        "a real bottleneck, validated by a credible customer — the Bloom "
+        "Energy / Cerebras pattern. A daily run scans an extended US "
+        "universe (S&P 500 + MidCap 400 + SmallCap 600 + every US name "
+        "over $15bn) for price and volume tripwires, then scores "
+        "candidates 0–10 on five factors: substance, validation, market "
+        "structure, takeover plausibility and growth-adjusted valuation. "
+        "A watchlist, not a buy list — the framework flags the company, "
+        "not the entry. Never chase a +20% spike day or an IPO open."
+    )
+    state = load_state()
+    names = state.get("names", {})
+    if names:
+        try:
+            live = fetch_yahoo(list(names))
+            prices = dict(zip(live["ticker"], live["price"]))
+        except Exception:  # noqa: BLE001 — fall back to stored prices
+            prices = {}
+        rows = []
+        for ticker, entry in names.items():
+            now = prices.get(ticker, entry.get("last_price"))
+            flag = entry.get("price_at_flag")
+            ret = ((now / flag - 1) * 100
+                   if now and flag else None)
+            rows.append({
+                "Ticker": ticker,
+                "Company": entry.get("company", ""),
+                "Stage": entry.get("stage", ""),
+                "Score": entry.get("score", ""),
+                "First flagged": entry.get("first_flagged", ""),
+                "Price at flag ($)": flag,
+                "Price now ($)": now,
+                "Return since flag (%)": ret,
+                "Kill switch": entry.get("kill_switch", ""),
+            })
+        watch = pd.DataFrame(rows)
+        st.dataframe(
+            watch, use_container_width=True, hide_index=True,
+            column_config={
+                "Price at flag ($)": st.column_config.NumberColumn(
+                    format="$%.2f"),
+                "Price now ($)": st.column_config.NumberColumn(
+                    format="$%.2f"),
+                "Return since flag (%)": st.column_config.NumberColumn(
+                    format="%.1f"),
+                "Score": st.column_config.NumberColumn(format="%.0f"),
+            })
+    else:
+        st.info("No names on the watchlist yet — the first daily run "
+                "populates it.")
+    latest = latest_report_path()
+    if latest is not None:
+        st.subheader(f"Latest daily report — {latest.stem}", divider=True)
+        st.markdown(latest.read_text())
+    else:
+        st.info("No daily report yet. The first morning run writes one "
+                "here; the framework was backtested on Bloom Energy and "
+                "Cerebras in reports/2026/events-backtest-2026-12-02.md.")
+    reports = list_reports()
+    if len(reports) > 1:
+        with st.expander("Past daily reports"):
+            for path in reports[1:]:
+                st.write(f"- {path.parent.name}/{path.name}")
+    with st.expander("Framework — how names are scored"):
+        st.markdown(
+            "**Five factors, 0–2 each (total /10).** Substance: does it "
+            "solve a real bottleneck? Validation: a named credible "
+            "customer with a large committed order? Market structure: "
+            "small enough that recognition moves it? Takeover "
+            "plausibility: strategic fit, cash-rich acquirers, a recent "
+            "precedent deal? Valuation: cheap on a growth-adjusted basis "
+            "(P/S divided by revenue growth)?\n\n"
+            "**Tiers:** 5 = watch (emerging); 6–7 = event candidate; 8+ "
+            "= high conviction. **Stages:** emerging → recognised → "
+            "surging → crowded / fading.\n\n"
+            "**Price-health rule:** a flagged name down >30% from its "
+            "flag price, or below its IPO price within 60 days of "
+            "listing, is downgraded to fading. **IPO rule:** if a new "
+            "listing opens >50% above its IPO price, it is watch-only — "
+            "don't chase the open."
+        )
+    with st.expander("Backtest — Bloom Energy and Cerebras (2 Dec 2026)"):
+        st.markdown(
+            "The framework was backtested on the two examples that "
+            "motivated it. It would have flagged Bloom Energy at the "
+            "first validation event (AEP deal, Nov 2025, ~$104) and "
+            "Cerebras on the IPO watch (May 2026) — and the IPO rule "
+            "would have kept you out of the $350 open (down 62% by "
+            "December). It catches the Cerebras fade only via the "
+            "price-health rule, not the fundamental score. Full report: "
+            "reports/2026/events-backtest-2026-12-02.md. Two examples is "
+            "a small sample — the threshold and growth adjustment are "
+            "fitted on them, so treat scores as a screen, not a verdict."
+        )
+
 st.caption(
     "Not investment advice. Primary data: Yahoo Finance (one batched quote "
     "call for the whole index; universe and GICS sectors from Wikipedia). "
@@ -616,5 +716,8 @@ st.caption(
     "without a login, so it is not a filter. The Index rebalancing tab "
     "adds S&P 500 addition/removal watchlists built from the published "
     "S&P methodology — scores are transparent model estimates, not "
-    "S&P's view, and domicile and IPO seasoning are not screened."
+    "S&P's view, and domicile and IPO seasoning are not screened. The "
+    "Event opportunities tab is a daily agent-run watchlist — a tripwire "
+    "scan of an extended US universe plus five-factor scoring; its "
+    "reports live in reports/."
 )
