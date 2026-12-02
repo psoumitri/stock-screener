@@ -7,6 +7,9 @@ at sensible prices, instead of chasing momentum.
 Sibling of the [bond screener](https://sp-bond-screener.streamlit.app/)
 (same stack, same style). It is **not** part of the old sp-finance app.
 
+A fifth tab, **Event opportunities**, is a daily agent-run watchlist
+of innovation-recognition ideas — see "Event opportunities" below.
+
 ## What it does
 
 - **One Yahoo scan, whole index.** Universe (503 tickers) and GICS
@@ -66,6 +69,19 @@ Sibling of the [bond screener](https://sp-bond-screener.streamlit.app/)
   Domicile (US incorporation) and the 12-month IPO seasoning are
   **not screened**, so a pass means "passes the numeric tests", not
   "eligible".
+- **Event opportunities.** A fifth tab for innovation-recognition
+  ideas (the Bloom Energy / Cerebras pattern). Every morning a
+  scheduled run scans an extended US universe — S&P 500 + MidCap 400
+  + SmallCap 600 + every US name over $15bn — for tripwires (+10% in
+  a day, volume ≥ 2.5x its 10-day average, new 52-week highs on
+  volume), then scores candidates 0–10 on five factors (substance,
+  validation, market structure, takeover plausibility,
+  growth-adjusted valuation) and writes a dated report to
+  `reports/YYYY/` with a rolling watchlist in
+  `reports/events-state.json`. The tab shows the watchlist with live
+  prices, the latest report, and the framework. An evening tripwire
+  check (21:30 GMT) catches anything that moved during the US day.
+  Backtest: `reports/2026/events-backtest-2026-12-02.md`.
 
 ## Data source — and its honest limits
 
@@ -112,13 +128,48 @@ Sibling of the [bond screener](https://sp-bond-screener.streamlit.app/)
 
 ## Files
 
-- `app.py` — the Streamlit app (UI, presets, filters, charts)
+- `app.py` — the Streamlit app (UI, presets, filters, charts, tabs)
 - `data.py` — the data fetching (Wikipedia, Yahoo, TradingView)
+- `events.py` — the event-opportunities scanner: extended universe,
+  tripwires, five-factor scoring, price-health rules, state file
+- `reports/` — daily event reports, sharded by year
+  (`reports/2026/events-2026-12-03.md`), the rolling watchlist
+  (`reports/events-state.json`), and the backtest
+  (`reports/2026/events-backtest-2026-12-02.md`)
 - `test_fetch.py` — run once to verify all three sources
   (`python test_fetch.py`)
-- `requirements.txt`, `README.md`
+- `test_events.py` — tests for the scoring, price-health, tripwire
+  and state logic (`python test_events.py`, no network needed)
+- `requirements.txt`, `README.md`, `.gitignore`
 - `Dockerfile`, `.dockerignore`, `DEPLOY.md` — Google Cloud Run
   deployment (see below)
+
+## Event opportunities — the daily run
+
+Two scheduled runs (Europe/London time), set up in Muse:
+
+- **Morning, ~07:00 GMT (full run).** Read
+  `reports/events-state.json` and the last 7 daily reports, run the
+  tripwire scan (`python -c "from events import scan_tripwires; ..."`),
+  review the news and filings behind the top tripwires (by day move,
+  then volume), check the IPO/private watch, score new candidates on
+  the five factors, update watched names (stage, score, price-health),
+  write `reports/YYYY/events-YYYY-MM-DD.md`, update the state file,
+  push the changed files to `main` one at a time, and send a short
+  chat briefing (top 3 names at most; one line if nothing changed).
+- **Evening, ~21:30 GMT (tripwire check).** Re-run the scan after the
+  US close; if a big new tripwire fired, do a quick review, update
+  the state and today's report, and push. Brief the chat only if
+  something material moved — otherwise stay quiet.
+
+The framework (five factors, tiers, price-health and IPO rules) is
+documented in `events.py` and in the app's Event opportunities tab.
+It was backtested on Bloom Energy and Cerebras
+(`reports/2026/events-backtest-2026-12-02.md`): it flags both names
+at the right moments and catches the Cerebras fade via the
+price-health rule — but the threshold and growth adjustment are
+fitted on two examples, so run it against more historical cases
+(including a fizzle) before trusting the scores outright.
 
 ## Deploy on Streamlit Community Cloud
 
