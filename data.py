@@ -36,6 +36,8 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
 
 YAHOO_FIELDS = [
     "symbol", "shortName", "regularMarketPrice", "marketCap",
+    "regularMarketPreviousClose", "regularMarketVolume",
+    "averageDailyVolume10Day",
     "trailingPE", "forwardPE", "priceToBook", "dividendYield",
     "trailingAnnualDividendYield", "epsForward", "epsTrailingTwelveMonths",
     "bookValue", "fiftyTwoWeekHigh", "fiftyTwoWeekLow",
