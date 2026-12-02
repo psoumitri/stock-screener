@@ -664,8 +664,7 @@ with tab_events:
         st.markdown(latest.read_text())
     else:
         st.info("No daily report yet. The first morning run writes one "
-                "here; the framework was backtested on Bloom Energy and "
-                "Cerebras in reports/2026/events-backtest-2026-12-02.md.")
+                "here.")
     reports = list_reports()
     if len(reports) > 1:
         with st.expander("Past daily reports"):
@@ -688,19 +687,6 @@ with tab_events:
             "listing, is downgraded to fading. **IPO rule:** if a new "
             "listing opens >50% above its IPO price, it is watch-only — "
             "don't chase the open."
-        )
-    with st.expander("Backtest — Bloom Energy and Cerebras (2 Dec 2026)"):
-        st.markdown(
-            "The framework was backtested on the two examples that "
-            "motivated it. It would have flagged Bloom Energy at the "
-            "first validation event (AEP deal, Nov 2025, ~$104) and "
-            "Cerebras on the IPO watch (May 2026) — and the IPO rule "
-            "would have kept you out of the $350 open (down 62% by "
-            "December). It catches the Cerebras fade only via the "
-            "price-health rule, not the fundamental score. Full report: "
-            "reports/2026/events-backtest-2026-12-02.md. Two examples is "
-            "a small sample — the threshold and growth adjustment are "
-            "fitted on them, so treat scores as a screen, not a verdict."
         )
 
 st.caption(
