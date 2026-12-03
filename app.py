@@ -11,6 +11,13 @@ equity, debt/equity, price/free-cash-flow and operating margin, plus
 6-month return. If that call fails, the app still works on Yahoo
 alone and the enrichment-only filters are hidden.
 
+Layout: one screen per job, in the order you use them. The Screener
+tab holds the presets, all the filters and the results table — nothing
+hides in the sidebar, so it works the same on an iPad as on a desktop.
+Fallen angels and Event opportunities are the idea lists; Index
+rebalancing is the quarterly index mechanics, kept last. Sector
+medians live inside the Screener tab, not as a tab of their own.
+
 See README.md for the honest limitations.
 """
 
@@ -142,72 +149,10 @@ if source == "yahoo" and not enriched:
         "dividends and momentum below are all Yahoo data and work normally."
     )
 
-# --- Presets ---------------------------------------------------------------
+# Preset state only (no UI here): the preset buttons live in the Screener
+# tab, next to the filters they set.
 if "preset" not in st.session_state:
     apply_preset("All stocks", enriched)
-st.subheader("Presets", divider=True)
-cols = st.columns(len(PRESETS))
-for col, name in zip(cols, PRESETS):
-    if col.button(name, use_container_width=True,
-                  type="primary" if st.session_state["preset"] == name else "secondary"):
-        apply_preset(name, enriched)
-        st.rerun()
-
-# --- Filters ---------------------------------------------------------------
-# Collapsible, so the tables get the full screen on small devices (iPad) —
-# tap "Filters" to hide the sector picker. The sidebar sliders collapse
-# separately via the sidebar's own arrow.
-with st.expander("Filters", expanded=True):
-    # GICS sectors from Wikipedia; never sort a mix of text and blanks.
-    sectors = sorted(s for s in df["sector"].dropna().unique().tolist()
-                     if isinstance(s, str))
-    chosen_sectors = st.multiselect(
-        "Sectors:",
-        options=[ALL_SECTORS] + sectors,
-        default=[ALL_SECTORS],
-        help="Pick one or more sectors, or leave 'All sectors' selected for the whole index.",
-    )
-
-f = st.sidebar
-f.header("Filters")
-f.slider("Max forward P/E (Yahoo)", 5.0, 100.0, key="fwd_pe_max")
-f.slider("Max price / book", 0.5, 20.0, key="pb_max")
-if enriched:
-    f.slider("Max price / free cash flow", 5.0, 200.0, key="pfcf_max")
-    f.slider("Min return on equity (%)", -20.0, 60.0, key="roe_min")
-    f.slider("Max debt / equity", 0.0, 5.0, key="de_max")
-    f.slider("Min operating margin (%)", -20.0, 60.0, key="opm_min")
-f.slider("Min dividend yield (%)", 0.0, 10.0, key="div_min")
-f.slider("Min market cap ($bn)", 0.0, 100.0, key="mcap_min")
-f.slider("Min 6-month return (%)", -100.0, 100.0, key="ret6m_min")
-f.slider("Max % below 52-week high", 0.0, 100.0, key="from52w_max")
-
-# --- Apply filters ---------------------------------------------------------
-out = df.copy()
-if ALL_SECTORS not in chosen_sectors and chosen_sectors:
-    out = out[out["sector"].isin(chosen_sectors)]
-s = st.session_state
-if s["fwd_pe_max"] < WIDE["fwd_pe_max"]:
-    out = out[out["fwd_pe"] <= s["fwd_pe_max"]]
-if s["pb_max"] < WIDE["pb_max"]:
-    out = out[out["p_book"] <= s["pb_max"]]
-if enriched:
-    if s["pfcf_max"] < WIDE["pfcf_max"]:
-        out = out[out["p_fcf"] <= s["pfcf_max"]]
-    if s["roe_min"] > WIDE["roe_min"]:
-        out = out[out["roe"] >= s["roe_min"]]
-    if s["de_max"] < WIDE["de_max"]:
-        out = out[out["debt_equity"] <= s["de_max"]]
-    if s["opm_min"] > WIDE["opm_min"]:
-        out = out[out["op_margin"] >= s["opm_min"]]
-if s["div_min"] > WIDE["div_min"]:
-    out = out[out["div_yield"] >= s["div_min"]]
-if s["mcap_min"] > WIDE["mcap_min"]:
-    out = out[out["market_cap_bn"] >= s["mcap_min"]]
-if s["ret6m_min"] > WIDE["ret6m_min"]:
-    out = out[out["ret_6m"] >= s["ret6m_min"]]
-if s["from52w_max"] < WIDE["from52w_max"]:
-    out = out[out["vs_52w_high"] >= -s["from52w_max"]]
 
 # --- Shared table presentation -------------------------------------------
 # One display format for every stock table: pinned Ticker/Company so the
@@ -334,12 +279,111 @@ def render_stock_table(frame, cols_show):
     return show
 
 
-# --- Results ---------------------------------------------------------------
-tab_results, tab_angels, tab_sectors, tab_rebal, tab_events = st.tabs(
-    ["Results", "Fallen angels", "Sector summary", "Index rebalancing",
-     "Event opportunities"])
-with tab_results:
-    st.subheader(f"{len(out)} of {len(df)} stocks pass", divider=True)
+# --- Tabs: one screen per job, in the order you use them ------------------
+tab_screen, tab_angels, tab_events, tab_rebal = st.tabs(
+    ["Screener", "Fallen angels", "Event opportunities",
+     "Index rebalancing"])
+
+with tab_screen:
+    # Presets first: pick a lens, then refine it with the filters below.
+    st.subheader("Presets", divider=True)
+    cols = st.columns(len(PRESETS))
+    for col, name in zip(cols, PRESETS):
+        if col.button(name, use_container_width=True,
+                      type="primary" if st.session_state["preset"] == name else "secondary"):
+            apply_preset(name, enriched)
+            st.rerun()
+
+    # Every filter in one place, in the main area — nothing hides in the
+    # sidebar, so the screen works the same on an iPad as on a desktop.
+    # Tap "Filters" shut for the full table.
+    with st.expander("Filters", expanded=True):
+        # GICS sectors from Wikipedia; never sort a mix of text and blanks.
+        sectors = sorted(s for s in df["sector"].dropna().unique().tolist()
+                         if isinstance(s, str))
+        chosen_sectors = st.multiselect(
+            "Sectors:",
+            options=[ALL_SECTORS] + sectors,
+            default=[ALL_SECTORS],
+            help="Pick one or more sectors, or leave 'All sectors' selected for the whole index.",
+        )
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            st.slider("Max forward P/E", 5.0, 100.0, key="fwd_pe_max")
+            st.slider("Max price / book", 0.5, 20.0, key="pb_max")
+            if enriched:
+                st.slider("Max price / free cash flow", 5.0, 200.0,
+                          key="pfcf_max")
+        with c2:
+            if enriched:
+                st.slider("Min return on equity (%)", -20.0, 60.0,
+                          key="roe_min")
+                st.slider("Max debt / equity", 0.0, 5.0, key="de_max")
+                st.slider("Min operating margin (%)", -20.0, 60.0,
+                          key="opm_min")
+            st.slider("Min dividend yield (%)", 0.0, 10.0, key="div_min")
+        with c3:
+            st.slider("Min market cap ($bn)", 0.0, 100.0, key="mcap_min")
+            st.slider("Min 6-month return (%)", -100.0, 100.0,
+                      key="ret6m_min")
+            st.slider("Max % below 52-week high", 0.0, 100.0,
+                      key="from52w_max")
+
+    # --- Apply filters -----------------------------------------------------
+    out = df.copy()
+    if ALL_SECTORS not in chosen_sectors and chosen_sectors:
+        out = out[out["sector"].isin(chosen_sectors)]
+    s = st.session_state
+    if s["fwd_pe_max"] < WIDE["fwd_pe_max"]:
+        out = out[out["fwd_pe"] <= s["fwd_pe_max"]]
+    if s["pb_max"] < WIDE["pb_max"]:
+        out = out[out["p_book"] <= s["pb_max"]]
+    if enriched:
+        if s["pfcf_max"] < WIDE["pfcf_max"]:
+            out = out[out["p_fcf"] <= s["pfcf_max"]]
+        if s["roe_min"] > WIDE["roe_min"]:
+            out = out[out["roe"] >= s["roe_min"]]
+        if s["de_max"] < WIDE["de_max"]:
+            out = out[out["debt_equity"] <= s["de_max"]]
+        if s["opm_min"] > WIDE["opm_min"]:
+            out = out[out["op_margin"] >= s["opm_min"]]
+    if s["div_min"] > WIDE["div_min"]:
+        out = out[out["div_yield"] >= s["div_min"]]
+    if s["mcap_min"] > WIDE["mcap_min"]:
+        out = out[out["market_cap_bn"] >= s["mcap_min"]]
+    if s["ret6m_min"] > WIDE["ret6m_min"]:
+        out = out[out["ret_6m"] >= s["ret6m_min"]]
+    if s["from52w_max"] < WIDE["from52w_max"]:
+        out = out[out["vs_52w_high"] >= -s["from52w_max"]]
+
+    # --- At a glance: what the current screen actually found ---------------
+    st.subheader("Results", divider=True)
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Stocks passing", f"{len(out)} of {len(df)}")
+    if len(out):
+        med_pe = out["fwd_pe"].median()
+        k2.metric("Median forward P/E",
+                  f"{med_pe:.1f}x" if pd.notna(med_pe) else "—")
+        if enriched:
+            med_pfcf = out["p_fcf"].median()
+            med_roe = out["roe"].median()
+            k3.metric("Median price / FCF",
+                      f"{med_pfcf:.1f}x" if pd.notna(med_pfcf) else "—")
+            k4.metric("Median ROE",
+                      f"{med_roe:.1f}%" if pd.notna(med_roe) else "—")
+        else:
+            med_div = out["div_yield"].median()
+            med_6m = out["ret_6m"].median()
+            k3.metric("Median div yield",
+                      f"{med_div:.2f}%" if pd.notna(med_div) else "—")
+            k4.metric("Median 6m return",
+                      f"{med_6m:+.1f}%" if pd.notna(med_6m) else "—")
+    else:
+        k2.metric("Median forward P/E", "—")
+        k3.metric("Median price / FCF" if enriched else "Median div yield",
+                  "—")
+        k4.metric("Median ROE" if enriched else "Median 6m return", "—")
+
     show = render_stock_table(out, result_columns(out))
     st.download_button(
         "Download results as CSV",
@@ -348,30 +392,63 @@ with tab_results:
         mime="text/csv",
     )
 
-    st.subheader(
-        "Forward P/E vs " + ("ROE" if enriched else "52-week change"),
-        divider=True)
-    y_col, y_label = ("roe", "Return on equity (%)") if enriched \
-        else ("ret_52w", "52-week change (%)")
-    chart = out.dropna(subset=["fwd_pe", y_col])
-    chart = chart[(chart["fwd_pe"] > 0) & (chart["fwd_pe"] <= 80)]
-    if y_col == "roe":
-        chart = chart[(chart["roe"] >= -20) & (chart["roe"] <= 100)]
-    if len(chart):
-        fig = px.scatter(
-            chart, x="fwd_pe", y=y_col, size="market_cap_bn",
-            color="sector", hover_name="company", hover_data=["ticker"],
-            labels={"fwd_pe": "Forward P/E (Yahoo)",
-                    y_col: y_label,
-                    "market_cap_bn": "Market cap ($bn)",
-                    "sector": "Sector"},
-            title="Cheaper (left) and more profitable (top) is the value sweet spot"
-            if enriched else "Cheaper (left) and stronger momentum (top)",
+    with st.expander(
+            "Chart — forward P/E vs "
+            + ("ROE" if enriched else "52-week change")):
+        y_col, y_label = ("roe", "Return on equity (%)") if enriched \
+            else ("ret_52w", "52-week change (%)")
+        chart = out.dropna(subset=["fwd_pe", y_col])
+        chart = chart[(chart["fwd_pe"] > 0) & (chart["fwd_pe"] <= 80)]
+        if y_col == "roe":
+            chart = chart[(chart["roe"] >= -20) & (chart["roe"] <= 100)]
+        if len(chart):
+            fig = px.scatter(
+                chart, x="fwd_pe", y=y_col, size="market_cap_bn",
+                color="sector", hover_name="company", hover_data=["ticker"],
+                labels={"fwd_pe": "Forward P/E (Yahoo)",
+                        y_col: y_label,
+                        "market_cap_bn": "Market cap ($bn)",
+                        "sector": "Sector"},
+                title="Cheaper (left) and more profitable (top) is the value sweet spot"
+                if enriched else "Cheaper (left) and stronger momentum (top)",
+            )
+            fig.update_layout(height=520)
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("No stocks in the current selection fit the chart ranges.")
+
+    with st.expander("Sector medians — full index, before your filters"):
+        st.caption("Medians across the full index, using GICS sectors "
+                   "from Wikipedia.")
+        agg = {"stocks": ("ticker", "count"),
+               "median_fwd_pe": ("fwd_pe", "median"),
+               "median_div_yield": ("div_yield", "median")}
+        if "ret_52w" in df.columns:  # absent in TradingView fallback mode
+            agg["median_52w_change"] = ("ret_52w", "median")
+        if enriched:
+            agg["median_roe"] = ("roe", "median")
+            agg["median_pfcf"] = ("p_fcf", "median")
+        summary = (
+            df.groupby("sector").agg(**agg).sort_values("stocks", ascending=False)
+            .reset_index().rename(columns={
+                "sector": "Sector", "stocks": "Stocks",
+                "median_fwd_pe": "Median forward P/E",
+                "median_div_yield": "Median div yield (%)",
+                "median_52w_change": "Median 52w change (%)",
+                "median_roe": "Median ROE (%)",
+                "median_pfcf": "Median price/FCF",
+            })
         )
-        fig.update_layout(height=520)
-        st.plotly_chart(fig, use_container_width=True)
-    else:
-        st.info("No stocks in the current selection fit the chart ranges.")
+        fmt = {
+            "Median forward P/E": st.column_config.NumberColumn(format="%.1f"),
+            "Median div yield (%)": st.column_config.NumberColumn(format="%.2f"),
+            "Median 52w change (%)": st.column_config.NumberColumn(format="%.1f"),
+        }
+        if enriched:
+            fmt["Median ROE (%)"] = st.column_config.NumberColumn(format="%.1f")
+            fmt["Median price/FCF"] = st.column_config.NumberColumn(format="%.1f")
+        st.dataframe(_heatmap(summary), use_container_width=True,
+                     hide_index=True, column_config=fmt)
 
 with tab_angels:
     st.subheader("Fallen angels", divider=True)
@@ -379,21 +456,22 @@ with tab_angels:
         "In bonds, a fallen angel is a borrower downgraded from investment "
         "grade to junk. For stocks, this section borrows the idea: a big, "
         "still-profitable company whose shares have fallen hard from their "
-        "highs and now trade cheaply — a former darling, not a broken business."
+        "highs and now trade cheaply — a former darling, not a broken "
+        "business. A watchlist, not a buy list: a cheap fallen angel can "
+        "keep falling if the reason for the fall is structural. Check "
+        "*why* it fell before anything else."
     )
     med_pe = df["fwd_pe"].median()
-    st.markdown(
-        "A stock qualifies when **all** of these hold:\n"
-        "- **Down ≥ 25% from its 52-week high** — the fall (adjustable below)\n"
-        "- **6-month return is negative** — the fall is recent, not one bad day\n"
-        "- **ROE ≥ 12%** — still a quality business (adjustable below)\n"
-        "- **Operating margin ≥ 10%** — still profitable\n"
-        f"- **Forward P/E below the index median ({med_pe:.1f}x today)** — now cheap\n"
-        "- **Market cap ≥ $10bn** — a real, established name\n"
-        "\nThis is a watchlist, not a buy list: a cheap fallen angel can keep "
-        "falling if the reason for the fall is structural. Check *why* it fell "
-        "before anything else."
-    )
+    with st.expander("What qualifies — all six must hold"):
+        st.markdown(
+            "A stock qualifies when **all** of these hold:\n"
+            "- **Down ≥ 25% from its 52-week high** — the fall (adjustable below)\n"
+            "- **6-month return is negative** — the fall is recent, not one bad day\n"
+            "- **ROE ≥ 12%** — still a quality business (adjustable below)\n"
+            "- **Operating margin ≥ 10%** — still profitable\n"
+            f"- **Forward P/E below the index median ({med_pe:.1f}x today)** — now cheap\n"
+            "- **Market cap ≥ $10bn** — a real, established name"
+        )
     if not enriched:
         st.info(
             "Fallen angels need ROE and margins from the TradingView "
@@ -426,39 +504,87 @@ with tab_angels:
             st.info("No stocks meet the definition at these settings — "
                     "try a smaller fall or a lower ROE.")
 
-with tab_sectors:
-    st.subheader("Sector summary", divider=True)
-    st.caption("Medians across the full index (before your filters), "
-               "using GICS sectors from Wikipedia.")
-    agg = {"stocks": ("ticker", "count"),
-           "median_fwd_pe": ("fwd_pe", "median"),
-           "median_div_yield": ("div_yield", "median")}
-    if "ret_52w" in df.columns:  # absent in TradingView fallback mode
-        agg["median_52w_change"] = ("ret_52w", "median")
-    if enriched:
-        agg["median_roe"] = ("roe", "median")
-        agg["median_pfcf"] = ("p_fcf", "median")
-    summary = (
-        df.groupby("sector").agg(**agg).sort_values("stocks", ascending=False)
-        .reset_index().rename(columns={
-            "sector": "Sector", "stocks": "Stocks",
-            "median_fwd_pe": "Median forward P/E",
-            "median_div_yield": "Median div yield (%)",
-            "median_52w_change": "Median 52w change (%)",
-            "median_roe": "Median ROE (%)",
-            "median_pfcf": "Median price/FCF",
-        })
+with tab_events:
+    st.subheader("Event opportunities", divider=True)
+    st.write(
+        "Innovation-recognition ideas from the daily run: companies whose "
+        "technology solves a real bottleneck, validated by a credible "
+        "customer — the Bloom Energy / Cerebras pattern. Candidates are "
+        "scored 0–10 on substance, validation, market structure, takeover "
+        "plausibility and growth-adjusted valuation. A watchlist, not a "
+        "buy list — the framework flags the company, not the entry. Never "
+        "chase a +20% spike day or an IPO open."
     )
-    fmt = {
-        "Median forward P/E": st.column_config.NumberColumn(format="%.1f"),
-        "Median div yield (%)": st.column_config.NumberColumn(format="%.2f"),
-        "Median 52w change (%)": st.column_config.NumberColumn(format="%.1f"),
-    }
-    if enriched:
-        fmt["Median ROE (%)"] = st.column_config.NumberColumn(format="%.1f")
-        fmt["Median price/FCF"] = st.column_config.NumberColumn(format="%.1f")
-    st.dataframe(_heatmap(summary), use_container_width=True, hide_index=True,
-                 column_config=fmt)
+    state = load_state()
+    names = state.get("names", {})
+    if names:
+        try:
+            live = fetch_yahoo(list(names))
+            prices = dict(zip(live["ticker"], live["price"]))
+        except Exception:  # noqa: BLE001 — fall back to stored prices
+            prices = {}
+        rows = []
+        for ticker, entry in names.items():
+            now = prices.get(ticker, entry.get("last_price"))
+            flag = entry.get("price_at_flag")
+            ret = ((now / flag - 1) * 100
+                   if now and flag else None)
+            rows.append({
+                "Ticker": ticker,
+                "Company": entry.get("company", ""),
+                "Stage": entry.get("stage", ""),
+                "Score": entry.get("score", ""),
+                "First flagged": entry.get("first_flagged", ""),
+                "Price at flag ($)": flag,
+                "Price now ($)": now,
+                "Return since flag (%)": ret,
+                "Kill switch": entry.get("kill_switch", ""),
+            })
+        watch = pd.DataFrame(rows)
+        st.dataframe(
+            watch, use_container_width=True, hide_index=True,
+            column_config={
+                "Price at flag ($)": st.column_config.NumberColumn(
+                    format="$%.2f"),
+                "Price now ($)": st.column_config.NumberColumn(
+                    format="$%.2f"),
+                "Return since flag (%)": st.column_config.NumberColumn(
+                    format="%.1f"),
+                "Score": st.column_config.NumberColumn(format="%.0f"),
+            })
+    else:
+        st.info("No names on the watchlist yet — the first daily run "
+                "populates it.")
+    latest = latest_report_path()
+    if latest is not None:
+        st.subheader(f"Latest daily report — {latest.stem}", divider=True)
+        st.markdown(latest.read_text())
+    else:
+        st.info("No daily report yet. The first morning run writes one "
+                "here.")
+    reports = list_reports()
+    if len(reports) > 1:
+        with st.expander("Past daily reports"):
+            for path in reports[1:]:
+                st.write(f"- {path.parent.name}/{path.name}")
+    with st.expander("Framework — how names are scored"):
+        st.markdown(
+            "**Five factors, 0–2 each (total /10).** Substance: does it "
+            "solve a real bottleneck? Validation: a named credible "
+            "customer with a large committed order? Market structure: "
+            "small enough that recognition moves it? Takeover "
+            "plausibility: strategic fit, cash-rich acquirers, a recent "
+            "precedent deal? Valuation: cheap on a growth-adjusted basis "
+            "(P/S divided by revenue growth)?\n\n"
+            "**Tiers:** 5 = watch (emerging); 6–7 = event candidate; 8+ "
+            "= high conviction. **Stages:** emerging → recognised → "
+            "surging → crowded / fading.\n\n"
+            "**Price-health rule:** a flagged name down >30% from its "
+            "flag price, or below its IPO price within 60 days of "
+            "listing, is downgraded to fading. **IPO rule:** if a new "
+            "listing opens >50% above its IPO price, it is watch-only — "
+            "don't chase the open."
+        )
 
 with tab_rebal:
     st.subheader("Index rebalancing", divider=True)
@@ -474,7 +600,7 @@ with tab_rebal:
         f"a week before. **But note: the S&P 500 has no scheduled "
         f"reconstitution.** The Index Committee changes members as needed, "
         f"at any time — most changes are driven by mergers, not by a "
-        f"calendar. The eligibility tests below apply to **additions only**: "
+        "calendar. The eligibility tests below apply to **additions only**: "
         f"a member that shrinks or posts a loss is not automatically "
         f"removed. Passing the tests makes a company eligible, not "
         f"selected — and no model can predict committee discretion or M&A. "
@@ -605,97 +731,12 @@ with tab_rebal:
             "annually in June — and are not covered here yet."
         )
 
-with tab_events:
-    st.subheader("Event opportunities", divider=True)
-    st.write(
-        "Innovation-recognition ideas: companies whose technology solves "
-        "a real bottleneck, validated by a credible customer — the Bloom "
-        "Energy / Cerebras pattern. A daily run scans an extended US "
-        "universe (S&P 500 + MidCap 400 + SmallCap 600 + every US name "
-        "over $15bn) for price and volume tripwires, then scores "
-        "candidates 0–10 on five factors: substance, validation, market "
-        "structure, takeover plausibility and growth-adjusted valuation. "
-        "A watchlist, not a buy list — the framework flags the company, "
-        "not the entry. Never chase a +20% spike day or an IPO open."
-    )
-    state = load_state()
-    names = state.get("names", {})
-    if names:
-        try:
-            live = fetch_yahoo(list(names))
-            prices = dict(zip(live["ticker"], live["price"]))
-        except Exception:  # noqa: BLE001 — fall back to stored prices
-            prices = {}
-        rows = []
-        for ticker, entry in names.items():
-            now = prices.get(ticker, entry.get("last_price"))
-            flag = entry.get("price_at_flag")
-            ret = ((now / flag - 1) * 100
-                   if now and flag else None)
-            rows.append({
-                "Ticker": ticker,
-                "Company": entry.get("company", ""),
-                "Stage": entry.get("stage", ""),
-                "Score": entry.get("score", ""),
-                "First flagged": entry.get("first_flagged", ""),
-                "Price at flag ($)": flag,
-                "Price now ($)": now,
-                "Return since flag (%)": ret,
-                "Kill switch": entry.get("kill_switch", ""),
-            })
-        watch = pd.DataFrame(rows)
-        st.dataframe(
-            watch, use_container_width=True, hide_index=True,
-            column_config={
-                "Price at flag ($)": st.column_config.NumberColumn(
-                    format="$%.2f"),
-                "Price now ($)": st.column_config.NumberColumn(
-                    format="$%.2f"),
-                "Return since flag (%)": st.column_config.NumberColumn(
-                    format="%.1f"),
-                "Score": st.column_config.NumberColumn(format="%.0f"),
-            })
-    else:
-        st.info("No names on the watchlist yet — the first daily run "
-                "populates it.")
-    latest = latest_report_path()
-    if latest is not None:
-        st.subheader(f"Latest daily report — {latest.stem}", divider=True)
-        st.markdown(latest.read_text())
-    else:
-        st.info("No daily report yet. The first morning run writes one "
-                "here.")
-    reports = list_reports()
-    if len(reports) > 1:
-        with st.expander("Past daily reports"):
-            for path in reports[1:]:
-                st.write(f"- {path.parent.name}/{path.name}")
-    with st.expander("Framework — how names are scored"):
-        st.markdown(
-            "**Five factors, 0–2 each (total /10).** Substance: does it "
-            "solve a real bottleneck? Validation: a named credible "
-            "customer with a large committed order? Market structure: "
-            "small enough that recognition moves it? Takeover "
-            "plausibility: strategic fit, cash-rich acquirers, a recent "
-            "precedent deal? Valuation: cheap on a growth-adjusted basis "
-            "(P/S divided by revenue growth)?\n\n"
-            "**Tiers:** 5 = watch (emerging); 6–7 = event candidate; 8+ "
-            "= high conviction. **Stages:** emerging → recognised → "
-            "surging → crowded / fading.\n\n"
-            "**Price-health rule:** a flagged name down >30% from its "
-            "flag price, or below its IPO price within 60 days of "
-            "listing, is downgraded to fading. **IPO rule:** if a new "
-            "listing opens >50% above its IPO price, it is watch-only — "
-            "don't chase the open."
-        )
-
 st.caption(
-    "Not investment advice. Primary data: Yahoo Finance (one batched quote "
-    "call for the whole index; universe and GICS sectors from Wikipedia). "
-    "ROE, debt/equity, price/FCF, margins and 6-month return come from a "
-    "TradingView scan and are best-effort — if that scan fails, the app "
-    "keeps working on Yahoo data alone. If Yahoo itself refuses the "
-    "connection (it 401s from some shared cloud IPs), the whole table "
+    "Not investment advice. Data: Yahoo Finance (one batched quote call; "
+    "universe and sectors from Wikipedia). ROE, debt/equity, price/FCF, "
+    "margins and 6-month return come from a TradingView scan and are "
+    "best-effort — if that scan fails, the app keeps working on Yahoo "
+    "data alone. If Yahoo itself refuses the connection, the whole table "
     "comes from TradingView instead, with forward P/E as price ÷ "
     "next-fiscal-year forecast EPS and no 52-week change column. "
     "Year-on-year revenue growth is not available from either source "
