@@ -259,6 +259,9 @@ def _heatmap(show):
             styled = styled.apply(_col_style, subset=[col], lower_better=True)
         elif col in HEATMAP_HIGHER_BETTER:
             styled = styled.apply(_col_style, subset=[col], lower_better=False)
+    # Missing values render as dim grey "None" in dark theme; a plain dash
+    # inherits the theme text colour and reads in either theme.
+    styled = styled.format(na_rep="—")
     return styled
 
 
