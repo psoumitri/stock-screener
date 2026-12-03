@@ -7,8 +7,10 @@ at sensible prices, instead of chasing momentum.
 Sibling of the [bond screener](https://sp-bond-screener.streamlit.app/)
 (same stack, same style). It is **not** part of the old sp-finance app.
 
-A fifth tab, **Event opportunities**, is a daily agent-run watchlist
-of innovation-recognition ideas — see "Event opportunities" below.
+Four tabs: **Screener**, **Fallen angels**, **Event opportunities**
+and **Index rebalancing**. Event opportunities is a daily agent-run
+watchlist of innovation-recognition ideas — see "Event opportunities"
+below.
 
 ## What it does
 
@@ -25,17 +27,21 @@ of innovation-recognition ideas — see "Event opportunities" below.
   - **Dividends** — dividend yield ≥ 2%, debt/equity ≤ 1.5
   - **Momentum** — 6-month return ≥ 10%, within 5% of the 52-week high
   - **All stocks** — clears everything back to the full index
-- **Filters.** Sidebar sliders for forward P/E, price/book,
-  price/FCF, ROE, debt/equity, dividend yield, operating margin,
-  market cap, 6-month return and distance from the 52-week high —
-  plus a sector multi-select with **All sectors** first and selected
-  by default. The sector picker lives in a collapsible "Filters"
-  section above the tables, so it can be hidden for more table space
-  on small screens.
-- **Results.** Sortable table, a forward P/E vs ROE scatter (sized by
-  market cap, coloured by sector), a sector summary tab (median
-  valuation, profitability, yield and momentum per sector), and a CSV
-  download. The table has a per-column heatmap (green = attractive on a
+- **Filters.** Every filter lives in the main area, in the
+  collapsible "Filters" panel in the Screener tab — a sector
+  multi-select with **All sectors** first and selected by default,
+  plus sliders for forward P/E, price/book, price/FCF, ROE,
+  debt/equity, dividend yield, operating margin, market cap, 6-month
+  return and distance from the 52-week high. Nothing hides in the
+  sidebar, so the screen works the same on an iPad as on a desktop.
+  Tap "Filters" shut for the full table.
+- **Screener.** Presets at the top, then the filters, then a strip
+  showing how many stocks pass and the medians of the passing set
+  (forward P/E, price/FCF, ROE), then the sortable table and a CSV
+  download. The forward P/E vs ROE scatter (sized by market cap,
+  coloured by sector) and the sector medians (full index, before
+  filters) live in expanders below the table, so they don't push it
+  down. The table has a per-column heatmap (green = attractive on a
   value screen: cheap valuation, strong profitability, deeper fall from
   the 52-week high); only Ticker, Company, Sector, Price and market cap
   stay plain, and the sector summary's median columns are heatmapped
@@ -47,7 +53,7 @@ of innovation-recognition ideas — see "Event opportunities" below.
   6-month return, now trading below the index median forward P/E. The
   fall and ROE cut-offs are adjustable in the tab. A watchlist, not a
   buy list — check *why* it fell before anything else.
-- **Index rebalancing.** A fourth tab for S&P 500 membership changes,
+- **Index rebalancing.** The last tab, for S&P 500 membership changes,
   built from the published S&P Dow Jones Indices methodology (U.S.
   Indices Methodology, July 2026). It shows the next quarterly
   share/float update date (third Friday of March/June/September/
@@ -69,7 +75,7 @@ of innovation-recognition ideas — see "Event opportunities" below.
   Domicile (US incorporation) and the 12-month IPO seasoning are
   **not screened**, so a pass means "passes the numeric tests", not
   "eligible".
-- **Event opportunities.** A fifth tab for innovation-recognition
+- **Event opportunities.** The third tab, for innovation-recognition
   ideas (the Bloom Energy / Cerebras pattern). Every morning a
   scheduled run scans an extended US universe — S&P 500 + MidCap 400
   + SmallCap 600 + every US name over $15bn — for tripwires (+10% in
