@@ -215,7 +215,12 @@ HEATMAP_HIGHER_BETTER = {"FCF yield (%)", "ROE (%)", "Op margin (%)",
 
 
 def _heat_color(t: float, reverse: bool = False) -> str:
-    """Soft RdYlGn background for a 0..1 score (no matplotlib needed)."""
+    """Soft RdYlGn background for a 0..1 score (no matplotlib needed).
+
+    The text colour is set explicitly to near-black: the backgrounds are
+    pale (blended toward white), and without it the numbers inherit the
+    theme text colour — unreadable light-on-pale text in dark theme.
+    """
     if reverse:
         t = 1.0 - t
     # Stops: red -> pale yellow -> green, blended toward white for readability.
@@ -226,7 +231,8 @@ def _heat_color(t: float, reverse: bool = False) -> str:
         a, b, f = stops[1], stops[2], (t - 0.5) / 0.5
     rgb = [round(a[i] + (b[i] - a[i]) * f) for i in range(3)]
     rgb = [round(0.45 * c + 0.55 * 255) for c in rgb]
-    return f"background-color: #{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
+    return (f"background-color: #{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}; "
+            "color: #1a1a1a")
 
 
 def _heatmap(show):
