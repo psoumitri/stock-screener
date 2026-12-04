@@ -235,6 +235,20 @@ def _heat_color(t: float, reverse: bool = False) -> str:
             "color: #1a1a1a")
 
 
+def _missing_style(series):
+    """Light-grey cell with dark text for missing values.
+
+    Streamlit's number columns always render a missing value as dim grey
+    "None", whatever the data says (a Styler na_rep does not survive).
+    A pale cell with dark text reads in either theme; grey also marks
+    "no data" without borrowing the heatmap's green/red meaning.
+    """
+    return [
+        "background-color: #e5e5e5; color: #1a1a1a" if pd.isna(v) else ""
+        for v in series
+    ]
+
+
 def _heatmap(show):
     """Per-column green/red heatmap on a display frame (robust to outliers)."""
     def _col_style(series, lower_better):
@@ -259,8 +273,14 @@ def _heatmap(show):
             styled = styled.apply(_col_style, subset=[col], lower_better=True)
         elif col in HEATMAP_HIGHER_BETTER:
             styled = styled.apply(_col_style, subset=[col], lower_better=False)
+    # Missing values in every column, not just the heatmapped ones.
+    for col in show.columns:
+        styled = styled.apply(_missing_style, subset=[col])
     # Missing values render as dim grey "None" in dark theme; a plain dash
-    # inherits the theme text colour and reads in either theme.
+    # inherits the theme text colour and reads in either theme. (Note: for
+    # number columns Streamlit renders the missing value itself, so the
+    # dash alone does not take — the grey cell above is what makes it
+    # readable.)
     styled = styled.format(na_rep="—")
     return styled
 
