@@ -17,7 +17,7 @@
       "first_flagged": "2025-11-13",
       "flag_event": "AEP supply agreement, up to 1 GW of fuel cells",
       "kill_switch": "Permit filings are not signed contracts; backlog must convert to revenue; 42x forward P/E leaves no room for a miss.",
-      "last_price": 225.79,
+      "last_price": 227.18,
       "last_update": "2026-12-03",
       "price_at_flag": 103.55,
       "score": 7,
@@ -30,19 +30,44 @@
       "flag_event": "IPO watch: S-1 refile, revenue +76%, OpenAI/AWS deals",
       "ipo_price": 185.0,
       "kill_switch": "Customer concentration (G42 was ~all revenue in 2024; OpenAI concentration now) and 110x sales at IPO. Down 62% from the day-one close \u2014 thesis intact, price rejecting.",
-      "last_price": 122.29,
+      "last_price": 128.03,
       "last_update": "2026-12-03",
       "price_at_flag": 185.0,
       "score": 7,
       "stage": "fading",
       "thesis": "Wafer-scale AI inference chips; OpenAI and AWS customers; Groq/Nvidia $20bn precedent for takeover value."
     },
+    "NBIS": {
+      "company": "Nebius Group",
+      "first_flagged": "2026-12-03",
+      "flag_event": "Snowflake named Nebius as a cloud-capacity partner on its Q3 earnings call; Rosenblatt reiterated Buy ($304); Jane Street disclosed 5.8% stake",
+      "kill_switch": "Customer concentration: Snowflake is one named customer of undisclosed size (Oracle reports 10 Dec); needs $17-20bn of customer prepayments in 2027 to fund build; Q3 operating income ($50.4m) did not cover interest ($112.5m); 2026 guidance already cut once on colocation delays; +35% in a week after a -24% month \u2014 do not chase.",
+      "last_price": 114.85,
+      "last_update": "2026-12-04",
+      "price_at_flag": 114.85,
+      "score": 6,
+      "stage": "emerging",
+      "thesis": "Neocloud GPU capacity for AI training/inference: the enterprise pipeline (Meta, Microsoft) is turning into live customers, with Snowflake the first named on a public earnings call."
+    },
+    "NTSK": {
+      "company": "Netskope",
+      "first_flagged": "2026-12-03",
+      "flag_event": "Q3 FY2027 beat and raise: revenue +27% to $233.3m, ARR $960m +27%, record net new ARR +30%; FY27 guide raised to $899-901m; AI security in ~20% of top-100 deals",
+      "ipo_price": 19.0,
+      "kill_switch": "Still loss-making (adjusted loss $0.01/share); ~700x forward earnings leaves no room for a miss; the guide raise was small (+$9-11m on ~$900m); AI security is only ~20% of top-100 deals so far; +95% above IPO price and +383% off its March low \u2014 do not chase.",
+      "last_price": 37.03,
+      "last_update": "2026-12-03",
+      "price_at_flag": 37.03,
+      "score": 5,
+      "stage": "emerging",
+      "thesis": "Cloud/SASE security platform riding AI-security demand: the NSA post-quantum warning is re-rating the whole cyber complex, and Netskope's AI security products are now landing in its largest deals."
+    },
     "SMMT": {
       "company": "Summit Therapeutics",
       "first_flagged": "2026-12-01",
       "flag_event": "HARMONi-3 Phase III: ivonescimab + chemo beat Keytruda + chemo on PFS (10.4 vs 6.4 months) in first-line squamous NSCLC",
       "kill_switch": "Single-asset binary: non-squamous HARMONi-3 readout H1 2027 and FDA filing path unproven after the Nov 2026 rejection; no revenue, cash burn \u2014 a miss halves the thesis.",
-      "last_price": 27.69,
+      "last_price": 28.32,
       "last_update": "2026-12-03",
       "price_at_flag": 20.41,
       "score": 6,
@@ -71,7 +96,21 @@
         "SMMT"
       ],
       "theme": "oncology bispecifics"
+    },
+    {
+      "bottleneck": "AI-era data leaks and quantum-vulnerable encryption",
+      "leaders": [
+        "NTSK"
+      ],
+      "theme": "AI security & post-quantum encryption"
+    },
+    {
+      "bottleneck": "GPU compute supply for AI training and inference",
+      "leaders": [
+        "NBIS"
+      ],
+      "theme": "AI neocloud capacity"
     }
   ],
-  "updated": "2026-12-03"
+  "updated": "2026-12-04"
 }
