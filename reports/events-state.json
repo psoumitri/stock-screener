@@ -17,8 +17,8 @@
       "first_flagged": "2025-11-13",
       "flag_event": "AEP supply agreement, up to 1 GW of fuel cells",
       "kill_switch": "Permit filings are not signed contracts; backlog must convert to revenue; 42x forward P/E leaves no room for a miss.",
-      "last_price": 227.18,
-      "last_update": "2026-12-03",
+      "last_price": 215.51,
+      "last_update": "2026-12-04",
       "price_at_flag": 103.55,
       "score": 7,
       "stage": "surging",
@@ -29,20 +29,32 @@
       "first_flagged": "2026-05-13",
       "flag_event": "IPO watch: S-1 refile, revenue +76%, OpenAI/AWS deals",
       "ipo_price": 185.0,
-      "kill_switch": "Customer concentration (G42 was ~all revenue in 2024; OpenAI concentration now) and 110x sales at IPO. Down 62% from the day-one close \u2014 thesis intact, price rejecting.",
-      "last_price": 128.03,
-      "last_update": "2026-12-03",
+      "kill_switch": "Customer concentration (G42 was ~all revenue in 2024; OpenAI 34% of Q3 revenue) and 110x sales at IPO. Culper Research short report (2 Dec): claims wafers wear out in 18-30 months, lifespan assumption stretched 1.5-3y to 3-5y in the Apr 2026 S-1 (at 2.25y, H1 gross margin would be 24.0% vs 29.9% reported), OpenAI contract possibly NPV-negative; allegations, not findings, but a live accounting overhang. Insider selling continues (CTO Lie 60,000 shares 1 Dec under a 20 May 10b5-1 plan; director Susan ~125,000 shares). Down 43% from the $185 IPO price \u2014 thesis intact, price rejecting.",
+      "last_price": 105.36,
+      "last_update": "2026-12-04",
       "price_at_flag": 185.0,
       "score": 7,
       "stage": "fading",
       "thesis": "Wafer-scale AI inference chips; OpenAI and AWS customers; Groq/Nvidia $20bn precedent for takeover value."
+    },
+    "DOCU": {
+      "company": "Docusign",
+      "first_flagged": "2026-12-04",
+      "flag_event": "Q3 FY2027 beat and raise: revenue $896.9m (+9.6%), adjusted EPS $1.25 vs $1.18, FY27 revenue guidance raised to $3.513-3.515bn; IAM 17.4% of ARR",
+      "kill_switch": "Revenue growth is only ~10% and the re-rate rests on IAM monetisation sustaining; a Q4 miss or IAM slowdown unwinds the move; +87% in six months, so momentum can reverse fast.",
+      "last_price": 88.28,
+      "last_update": "2026-12-04",
+      "price_at_flag": 88.28,
+      "score": 6,
+      "stage": "emerging",
+      "thesis": "E-signature leader pivoting to AI agreement management: IAM now 17.4% of ARR, large accounts (>$300k) +15%, record 33.4% non-GAAP operating margin and 37% FCF margin, buybacks shrinking the share count."
     },
     "NBIS": {
       "company": "Nebius Group",
       "first_flagged": "2026-12-03",
       "flag_event": "Snowflake named Nebius as a cloud-capacity partner on its Q3 earnings call; Rosenblatt reiterated Buy ($304); Jane Street disclosed 5.8% stake",
       "kill_switch": "Customer concentration: Snowflake is one named customer of undisclosed size (Oracle reports 10 Dec); needs $17-20bn of customer prepayments in 2027 to fund build; Q3 operating income ($50.4m) did not cover interest ($112.5m); 2026 guidance already cut once on colocation delays; +35% in a week after a -24% month \u2014 do not chase.",
-      "last_price": 114.85,
+      "last_price": 101.65,
       "last_update": "2026-12-04",
       "price_at_flag": 114.85,
       "score": 6,
@@ -55,8 +67,8 @@
       "flag_event": "Q3 FY2027 beat and raise: revenue +27% to $233.3m, ARR $960m +27%, record net new ARR +30%; FY27 guide raised to $899-901m; AI security in ~20% of top-100 deals",
       "ipo_price": 19.0,
       "kill_switch": "Still loss-making (adjusted loss $0.01/share); ~700x forward earnings leaves no room for a miss; the guide raise was small (+$9-11m on ~$900m); AI security is only ~20% of top-100 deals so far; +95% above IPO price and +383% off its March low \u2014 do not chase.",
-      "last_price": 37.03,
-      "last_update": "2026-12-03",
+      "last_price": 36.91,
+      "last_update": "2026-12-04",
       "price_at_flag": 37.03,
       "score": 5,
       "stage": "emerging",
@@ -67,8 +79,8 @@
       "first_flagged": "2026-12-01",
       "flag_event": "HARMONi-3 Phase III: ivonescimab + chemo beat Keytruda + chemo on PFS (10.4 vs 6.4 months) in first-line squamous NSCLC",
       "kill_switch": "Single-asset binary: non-squamous HARMONi-3 readout H1 2027 and FDA filing path unproven after the Nov 2026 rejection; no revenue, cash burn \u2014 a miss halves the thesis.",
-      "last_price": 28.32,
-      "last_update": "2026-12-03",
+      "last_price": 29.05,
+      "last_update": "2026-12-04",
       "price_at_flag": 20.41,
       "score": 6,
       "stage": "surging",
@@ -110,7 +122,14 @@
         "NBIS"
       ],
       "theme": "AI neocloud capacity"
+    },
+    {
+      "bottleneck": "agreement workflow automation",
+      "leaders": [
+        "DOCU"
+      ],
+      "theme": "AI agreement management"
     }
   ],
-  "updated": "2026-12-04"
+  "updated": "2026-12-05"
 }
