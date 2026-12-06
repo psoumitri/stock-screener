@@ -31,11 +31,11 @@
       "ipo_price": 185.0,
       "kill_switch": "Customer concentration (G42 was ~all revenue in 2024; OpenAI 34% of Q3 revenue) and 110x sales at IPO. Culper Research short report (2 Dec): claims wafers wear out in 18-30 months, lifespan assumption stretched 1.5-3y to 3-5y in the Apr 2026 S-1 (at 2.25y, H1 gross margin would be 24.0% vs 29.9% reported), OpenAI contract possibly NPV-negative; allegations, not findings, but a live accounting overhang. Insider selling continues (CTO Lie 60,000 shares 1 Dec under a 20 May 10b5-1 plan; director Susan ~125,000 shares). Down 43% from the $185 IPO price \u2014 thesis intact, price rejecting.",
       "last_price": 105.36,
-      "last_update": "2026-12-04",
+      "last_update": "2026-12-06",
       "price_at_flag": 185.0,
       "score": 7,
       "stage": "fading",
-      "thesis": "Wafer-scale AI inference chips; OpenAI and AWS customers; Groq/Nvidia $20bn precedent for takeover value."
+      "thesis": "Wafer-scale AI inference chips; OpenAI and AWS customers; Groq/Nvidia $20bn precedent for takeover value. Q3 raised 2026 core revenue guidance to $880-890m (from $855-865m); revenue growth still ~55%."
     },
     "DOCU": {
       "company": "Docusign",
@@ -53,9 +53,9 @@
       "company": "Nebius Group",
       "first_flagged": "2026-12-03",
       "flag_event": "Snowflake named Nebius as a cloud-capacity partner on its Q3 earnings call; Rosenblatt reiterated Buy ($304); Jane Street disclosed 5.8% stake",
-      "kill_switch": "Customer concentration: Snowflake is one named customer of undisclosed size (Oracle reports 10 Dec); needs $17-20bn of customer prepayments in 2027 to fund build; Q3 operating income ($50.4m) did not cover interest ($112.5m); 2026 guidance already cut once on colocation delays; +35% in a week after a -24% month \u2014 do not chase.",
+      "kill_switch": "Customer concentration: Snowflake is one named customer of undisclosed size (Oracle reports 10 Dec); needs $17-20bn of customer prepayments in 2027 to fund build; Q3 operating income ($50.4m) did not cover interest ($112.5m); 2026 guidance already cut once on colocation delays; +35% in a week after a -24% month \u2014 do not chase. Vineland, NJ residents sued Microsoft, Nebius and DataOne on 4 Dec over 62 gas generators at the site behind the $17.4bn Microsoft contract; Nasdaq-100 decision due 11 Dec (NBIS ranked No. 123 by market value on 30 Nov, inside the top-125 buffer).",
       "last_price": 101.65,
-      "last_update": "2026-12-04",
+      "last_update": "2026-12-06",
       "price_at_flag": 114.85,
       "score": 6,
       "stage": "emerging",
@@ -131,5 +131,5 @@
       "theme": "AI agreement management"
     }
   ],
-  "updated": "2026-12-05"
+  "updated": "2026-12-06"
 }
