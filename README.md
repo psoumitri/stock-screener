@@ -111,8 +111,8 @@ below.
   showing an error. It only errors if both sources fail.
 - **Secondary enrichment: TradingView.** Yahoo's quote object does not
   carry ROE, debt/equity, price/free-cash-flow, margins or 6-month
-  return, so one TradingView stock scan (`tradingview-screener`
-  3.2.2, unauthenticated, S&P 500 index, ~500 rows in ~1s) adds those.
+  return, so one TradingView stock scan (a direct call to the scanner,
+  unauthenticated, S&P 500 index, ~500 rows in ~1s) adds those.
   If that scan fails, the app keeps working on Yahoo data alone and
   hides the enrichment-only filters.
 - **No revenue-growth filter.** Year-on-year growth fields come back
