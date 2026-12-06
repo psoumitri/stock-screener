@@ -26,7 +26,95 @@ import time
 import pandas as pd
 import requests
 import streamlit as st
-from tradingview_screener import Column, Query
+# --- TradingView scanner, direct (no library) ---------------------------
+# The tradingview-screener package vanished from PyPI in Dec 2026, which
+# broke every fresh install of this app (and the bond screener) — pip
+# could not find any version of it. These helpers POST straight to
+# TradingView's own scanner endpoint with the same payloads the library
+# used to build, so the data is identical. Payload shapes were read from
+# the library's installed source (v3.2.2, query.py) and verified live
+# 2026-12-06: candidates 870 rows, enrichment/full 497, bond 35,837 / 10.
+_TV_SCANNER_URL = "https://scanner.tradingview.com/{market}/scan"
+_TV_HEADERS = {
+    "authority": "scanner.tradingview.com",
+    "sec-ch-ua": '" Not A;Brand";v="99", "Chromium";v="98", "Google Chrome";v="98"',
+    "accept": "text/plain, */*; q=0.01",
+    "content-type": "application/x-www-form-urlencoded; charset=UTF-8",
+    "sec-ch-ua-mobile": "?0",
+    "user-agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                   "AppleWebKit/537.36 (KHTML, like Gecko) "
+                   "Chrome/98.0.4758.102 Safari/537.36"),
+    "sec-ch-ua-platform": '"Windows"',
+    "origin": "https://www.tradingview.com",
+    "sec-fetch-site": "same-site",
+    "sec-fetch-mode": "cors",
+    "sec-fetch-dest": "empty",
+    "referer": "https://www.tradingview.com/",
+    "accept-language": "en-US,en;q=0.9,it;q=0.8",
+}
+# The library's default second filter: common/preferred stock, DRs and
+# non-ETF funds, excluding pre-IPO. Kept verbatim so the candidate scan
+# returns the same universe it always did.
+_TV_FILTER2 = {
+    "operator": "and",
+    "operands": [
+        {"operation": {"operator": "or", "operands": [
+            {"operation": {"operator": "and", "operands": [
+                {"expression": {"left": "type", "operation": "equal", "right": "stock"}},
+                {"expression": {"left": "typespecs", "operation": "has", "right": ["common"]}},
+            ]}},
+            {"operation": {"operator": "and", "operands": [
+                {"expression": {"left": "type", "operation": "equal", "right": "stock"}},
+                {"expression": {"left": "typespecs", "operation": "has", "right": ["preferred"]}},
+            ]}},
+            {"operation": {"operator": "and", "operands": [
+                {"expression": {"left": "type", "operation": "equal", "right": "dr"}},
+            ]}},
+            {"operation": {"operator": "and", "operands": [
+                {"expression": {"left": "type", "operation": "equal", "right": "fund"}},
+                {"expression": {"left": "typespecs", "operation": "has_none_of",
+                                "right": ["etf", "mutual", "closedend"]}},
+            ]}},
+        ]}},
+        {"expression": {"left": "typespecs", "operation": "has_none_of",
+                        "right": ["pre-ipo"]}},
+    ],
+}
+
+
+def _tv_scan(market, payload):
+    """POST one query to TradingView's scanner; return (total, frame).
+
+    The frame has the same shape the library's get_scanner_data()
+    returned: an exchange-prefixed 'ticker' column plus the requested
+    columns in order.
+    """
+    url = _TV_SCANNER_URL.format(market=market)
+    resp = requests.post(url, json=payload, headers=_TV_HEADERS, timeout=30)
+    resp.raise_for_status()
+    obj = resp.json()
+    columns = ["ticker", *payload["columns"]]
+    df = pd.DataFrame(
+        ([row["s"], *row["d"]] for row in obj["data"]), columns=columns
+    )
+    return int(obj["totalCount"]), df
+
+
+def _tv_index_payload(columns, limit):
+    """Payload for an S&P 500 constituents scan (the library's set_index)."""
+    return {
+        "markets": [],
+        "symbols": {"symbolset": ["SYML:SP;SPX"]},
+        "preset": "index_components_market_pages",
+        "options": {"lang": "en"},
+        "columns": list(columns),
+        "filter": [{"left": "is_primary", "operation": "equal", "right": True}],
+        "filter2": _TV_FILTER2,
+        "sort": {"sortBy": "market_cap_basic", "sortOrder": "desc",
+                 "nullsFirst": False},
+        "range": [0, limit],
+        "ignore_unknown_fields": False,
+    }
 from yfinance.data import YfData
 
 WIKI_URL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
@@ -100,16 +188,23 @@ def fetch_tv_candidates():
     "shares_outstanding" is 0% unauthenticated, so the IWF proxy is
     float market cap / total market cap instead.
     """
-    _, df = (
-        Query()
-        .set_markets("america")
-        .where(Column("market_cap_basic") >= CANDIDATE_MCAP_FLOOR,
-               Column("exchange").isin(["NYSE", "NASDAQ", "AMEX"]))
-        .select(*TV_CANDIDATE_FIELDS)
-        .order_by("market_cap_basic", ascending=False)
-        .limit(1000)
-        .get_scanner_data()
-    )
+    _, df = _tv_scan("america", {
+        "markets": ["america"],
+        "symbols": {},
+        "options": {"lang": "en"},
+        "columns": TV_CANDIDATE_FIELDS,
+        "filter": [
+            {"left": "market_cap_basic", "operation": "egreater",
+             "right": CANDIDATE_MCAP_FLOOR},
+            {"left": "exchange", "operation": "in_range",
+             "right": ["NYSE", "NASDAQ", "AMEX"]},
+        ],
+        "filter2": _TV_FILTER2,
+        "sort": {"sortBy": "market_cap_basic", "sortOrder": "desc",
+                 "nullsFirst": False},
+        "range": [0, 1000],
+        "ignore_unknown_fields": False,
+    })
     if len(df) == 0:
         raise RuntimeError("TradingView returned 0 rows")
     df = df.drop(columns=["ticker"]).rename(columns={
@@ -324,14 +419,7 @@ def fetch_yahoo(tickers):
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_tv_enrichment():
     """One TradingView scan for the fields Yahoo's quote lacks."""
-    _, df = (
-        Query()
-        .set_index("SYML:SP;SPX")
-        .select(*TV_FIELDS)
-        .order_by("market_cap_basic", ascending=False)
-        .limit(510)
-        .get_scanner_data()
-    )
+    _, df = _tv_scan("global", _tv_index_payload(TV_FIELDS, 510))
     if len(df) == 0:
         raise RuntimeError("TradingView returned 0 rows")
     # The scan returns BOTH an exchange-prefixed 'ticker' column and a
@@ -357,14 +445,7 @@ def fetch_tv_full():
     (percent for yield, ratio for P/E). No 52-week change column: the
     scan's 1-year performance field is blank unauthenticated.
     """
-    _, df = (
-        Query()
-        .set_index("SYML:SP;SPX")
-        .select(*TV_FULL_FIELDS)
-        .order_by("market_cap_basic", ascending=False)
-        .limit(510)
-        .get_scanner_data()
-    )
+    _, df = _tv_scan("global", _tv_index_payload(TV_FULL_FIELDS, 510))
     if len(df) == 0:
         raise RuntimeError("TradingView returned 0 rows")
     df = df.drop(columns=["ticker"]).rename(columns={
