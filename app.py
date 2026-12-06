@@ -303,7 +303,7 @@ def render_stock_table(frame, cols_show):
     Returns the plain (unstyled) display frame for CSV download.
     """
     show = frame[cols_show].copy().rename(columns=COLUMN_LABELS)
-    st.dataframe(_heatmap(show), use_container_width=True, hide_index=True,
+    st.dataframe(_heatmap(show), width="stretch", hide_index=True,
                  column_config=TABLE_CONFIG)
     return show
 
@@ -318,7 +318,7 @@ with tab_screen:
     st.subheader("Presets", divider=True)
     cols = st.columns(len(PRESETS))
     for col, name in zip(cols, PRESETS):
-        if col.button(name, use_container_width=True,
+        if col.button(name, width="stretch",
                       type="primary" if st.session_state["preset"] == name else "secondary"):
             apply_preset(name, enriched)
             st.rerun()
@@ -442,7 +442,7 @@ with tab_screen:
                 if enriched else "Cheaper (left) and stronger momentum (top)",
             )
             fig.update_layout(height=520)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
         else:
             st.info("No stocks in the current selection fit the chart ranges.")
 
@@ -476,7 +476,7 @@ with tab_screen:
         if enriched:
             fmt["Median ROE (%)"] = st.column_config.NumberColumn(format="%.1f")
             fmt["Median price/FCF"] = st.column_config.NumberColumn(format="%.1f")
-        st.dataframe(_heatmap(summary), use_container_width=True,
+        st.dataframe(_heatmap(summary), width="stretch",
                      hide_index=True, column_config=fmt)
 
 with tab_angels:
@@ -571,7 +571,7 @@ with tab_events:
             })
         watch = pd.DataFrame(rows)
         st.dataframe(
-            watch, use_container_width=True, hide_index=True,
+            watch, width="stretch", hide_index=True,
             column_config={
                 "Price at flag ($)": st.column_config.NumberColumn(
                     format="$%.2f"),
