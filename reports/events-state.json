@@ -16,9 +16,9 @@
       "company": "Bloom Energy",
       "first_flagged": "2025-11-13",
       "flag_event": "AEP supply agreement, up to 1 GW of fuel cells",
-      "kill_switch": "Permit filings are not signed contracts; backlog must convert to revenue; 42x forward P/E leaves no room for a miss. Texas governor-elect Hinojosa campaigned on halting new data-centre approvals \u2014 a permitting risk on top of the pending TCEQ filing. 7 Dec: \u22129.4% after Bloomberg Intelligence cut its neocloud capex forecast ~40% (2027\u201330, to $754.8bn); Morningstar raised fair value to $102 (from $97) but calls the stock 'at best, priced to perfection' on negative Q3 operating cash flow \u2014 the BI cut is a demand-side risk for the whole AI-power theme. Starbase property-tax abatement vote 9 Dec \u2014 outcome pending at report time.",
+      "kill_switch": "Permit filings are not signed contracts; backlog must convert to revenue; 42x forward P/E leaves no room for a miss. Texas governor-elect Hinojosa campaigned on halting new data-centre approvals \u2014 a permitting risk on top of the pending TCEQ filing. 7 Dec: \u22129.4% after Bloomberg Intelligence cut its neocloud capex forecast ~40% (2027\u201330, to $754.8bn); Morningstar raised fair value to $102 (from $97) but calls the stock 'at best, priced to perfection' on negative Q3 operating cash flow \u2014 the BI cut is a demand-side risk for the whole AI-power theme. 9 Dec: Starbase City Commission APPROVED the SpaceX agreements 2\u20130 (~$556m payments through 2051, no city property tax in FY2027) \u2014 a gating item for the 4.3 GW permit story moves forward, but it is a municipal tax deal for SpaceX's campus, not a signed SpaceX\u2013Bloom contract; TCEQ standard permit no. 186012 still pending.",
       "last_price": 193.59,
-      "last_update": "2026-12-09",
+      "last_update": "2026-12-10",
       "price_at_flag": 103.55,
       "score": 7,
       "stage": "surging",
@@ -131,5 +131,5 @@
       "theme": "AI agreement management"
     }
   ],
-  "updated": "2026-12-09"
+  "updated": "2026-12-10"
 }
