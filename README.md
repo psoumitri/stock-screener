@@ -23,10 +23,34 @@ below.
 - **Presets.** One click sets the filters:
   - **Value + cash flow** — forward P/E ≤ 18, price/book ≤ 3,
     price/FCF ≤ 18, ROE ≥ 12%
+  - **Value by degree** — degree score ≥ 60 (see below): the same
+    lens scored by distance from the gates instead of pass/fail, so
+    near-misses rank instead of tying at 1 of 4
   - **Quality** — ROE ≥ 20%, operating margin ≥ 20%, debt/equity ≤ 1
   - **Dividends** — dividend yield ≥ 2%, debt/equity ≤ 1.5
   - **Momentum** — 6-month return ≥ 10%, within 5% of the 52-week high
   - **All stocks** — clears everything back to the full index
+- **Degree score.** Every stock with earnings and cash-flow data
+  carries a 0–100 score measuring *distance* from the value+cash-flow
+  gates on a log scale (at a gate = 60, half the gate multiple = 90,
+  double = 30), across six weighted components: Earn (forward P/E vs
+  18x, 25), Cash (price/FCF vs 18x, 25; non-positive FCF scores 0),
+  Backing (forward earnings yield minus FCF yield, 15 — near zero
+  means earnings are cash, a 5pp gap scores 0), Quality (ROIC, else
+  ROE, above 12%, 15), Growth (PEG from forward vs trailing EPS, 10;
+  shrinking forward EPS scores 0) and Book (P/B vs 3x, 10 — dropped,
+  not zeroed, when buybacks or negative equity make P/B meaningless).
+  The composite renormalises over the components present. The old
+  binary count survives as the Gates column ("n/4"), and Degree notes
+  flag the traps: buyback-distorted P/B, FCF in a capex trough,
+  forward EPS below trailing (one-off gains rolling off). Caveats:
+  FCF is trailing twelve months, so a capex trough depresses Cash and
+  Backing together; forward EPS is a single consensus figure, so
+  Growth inherits its one-offs. A ranking aid, not a valuation.
+  Worked example (11 Dec 2026 close): Apple and Microsoft both pass
+  1 of 4 gates, but degree separates them — Apple 56 (Backing 93,
+  Earn 35), Microsoft 46 (Earn 60, Growth 100, Backing 27),
+  Alphabet 33 (Earn 61, Cash 0, Growth 0).
 - **Filters.** Every filter lives in the main area, in the
   collapsible "Filters" panel in the Screener tab — a sector
   multi-select with **All sectors** first and selected by default,
