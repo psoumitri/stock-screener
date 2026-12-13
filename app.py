@@ -27,7 +27,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from data import (SP500_ADD_MCAP_MIN, addition_watchlist,
+from data import (SP500_ADD_MCAP_MIN, addition_watchlist, degree_scores,
                    fetch_tv_candidates, fetch_tv_enrichment, fetch_tv_full,
                    fetch_universe, fetch_yahoo, next_sp500_share_update,
                    removal_scores)
@@ -42,14 +42,18 @@ WIDE = {
     "fwd_pe_max": 100.0, "pb_max": 20.0, "pfcf_max": 200.0,
     "roe_min": -20.0, "de_max": 5.0, "div_min": 0.0, "opm_min": -20.0,
     "mcap_min": 0.0, "ret6m_min": -100.0, "from52w_max": 100.0,
+    "degree_min": 0.0,
 }
 # Filters that only exist when the TradingView enrichment loaded.
-ENRICHED_ONLY = {"pfcf_max", "roe_min", "de_max", "opm_min"}
+ENRICHED_ONLY = {"pfcf_max", "roe_min", "de_max", "opm_min", "degree_min"}
 
 PRESETS = {
     "All stocks": {},
     "Value + cash flow": {"fwd_pe_max": 18.0, "pb_max": 3.0,
                           "pfcf_max": 18.0, "roe_min": 12.0},
+    # Same lens, scored by distance from the gates instead of pass/fail:
+    # near-misses rank instead of tying at 1 of 4.
+    "Value by degree": {"degree_min": 60.0},
     "Quality": {"roe_min": 20.0, "opm_min": 20.0, "de_max": 1.0},
     "Dividends": {"div_min": 2.0, "de_max": 1.5},
     "Momentum": {"ret6m_min": 10.0, "from52w_max": 5.0},
@@ -123,6 +127,18 @@ df["vs_52w_high"] = (df["price"] / df["high_52w"] - 1) * 100
 df["market_cap_bn"] = df["market_cap"] / 1e9
 df["ret_6m"] = df["ret_6m"] if enriched else df["ret_52w"]
 
+# Degree scoring (2026-12-13): distance from the value+cash-flow gates,
+# not just pass/fail. EPS column names differ by source — Yahoo's quote
+# carries epsForward/epsTrailingTwelveMonths, the TradingView fallback
+# already returns eps_fwd/eps_ttm. Normalise defensively so a stale
+# cache missing a column degrades the score instead of crashing.
+if "eps_fwd" not in df.columns:
+    df["eps_fwd"] = df.get("epsForward")
+if "eps_ttm" not in df.columns:
+    df["eps_ttm"] = df.get("epsTrailingTwelveMonths")
+if enriched:
+    df = degree_scores(df)
+
 if source == "yahoo":
     st.caption(
         f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC · "
@@ -171,6 +187,11 @@ COLUMN_LABELS = {
     "vs_threshold": "vs $22.7bn (×)", "removal_score": "Removal score",
     "addition_score": "Addition score", "gates": "Gates passed",
     "failed_gate": "Failed gate",
+    "degree_score": "Degree score", "gates_passed": "Gates",
+    "score_earn": "Earn score", "score_cash": "Cash score",
+    "score_backing": "Backing score", "score_quality": "Quality score",
+    "score_growth": "Growth score", "score_book": "Book score",
+    "cash_gap_pp": "Cash gap (pp)", "degree_flags": "Degree notes",
 }
 
 TABLE_CONFIG = {
@@ -195,6 +216,16 @@ TABLE_CONFIG = {
     "Addition score": st.column_config.NumberColumn(format="%.0f"),
     "Gates passed": st.column_config.TextColumn("Gates passed"),
     "Failed gate": st.column_config.TextColumn("Failed gate"),
+    "Degree score": st.column_config.NumberColumn(format="%.0f"),
+    "Gates": st.column_config.TextColumn("Gates"),
+    "Earn score": st.column_config.NumberColumn(format="%.0f"),
+    "Cash score": st.column_config.NumberColumn(format="%.0f"),
+    "Backing score": st.column_config.NumberColumn(format="%.0f"),
+    "Quality score": st.column_config.NumberColumn(format="%.0f"),
+    "Growth score": st.column_config.NumberColumn(format="%.0f"),
+    "Book score": st.column_config.NumberColumn(format="%.0f"),
+    "Cash gap (pp)": st.column_config.NumberColumn(format="%.1f"),
+    "Degree notes": st.column_config.TextColumn("Degree notes", width="large"),
 }
 
 # Green = attractive. Valuation and leverage read "lower is better";
@@ -207,11 +238,14 @@ TABLE_CONFIG = {
 HEATMAP_LOWER_BETTER = {"Forward P/E", "Trailing P/E", "Price/book",
                         "Price/FCF", "Debt/equity", "vs 52w high (%)",
                         "Median forward P/E", "Median price/FCF",
-                        "Removal score"}
+                        "Removal score", "Cash gap (pp)"}
 HEATMAP_HIGHER_BETTER = {"FCF yield (%)", "ROE (%)", "Op margin (%)",
                          "Div yield (%)", "6m return (%)", "52w change (%)",
                          "Median ROE (%)", "Median div yield (%)",
-                         "Median 52w change (%)", "Addition score"}
+                         "Median 52w change (%)", "Addition score",
+                         "Degree score", "Earn score", "Cash score",
+                         "Backing score", "Quality score", "Growth score",
+                         "Book score", "Median degree score"}
 
 
 def _heat_color(t: float, reverse: bool = False) -> str:
@@ -287,13 +321,20 @@ def _heatmap(show):
 
 def result_columns(frame) -> list:
     """Display columns for a stock table, in order."""
-    cols = ["ticker", "company", "sector", "price", "market_cap_bn",
-            "fwd_pe", "pe_ttm", "p_book", "div_yield", "ret_6m"]
+    cols = ["ticker", "company", "sector"]
+    if "degree_score" in frame.columns:
+        cols += ["degree_score", "gates_passed"]
+    cols += ["price", "market_cap_bn",
+             "fwd_pe", "pe_ttm", "p_book", "div_yield", "ret_6m"]
     if "ret_52w" in frame.columns:  # absent in TradingView fallback mode
         cols.append("ret_52w")
     cols.append("vs_52w_high")
     if enriched:
         cols += ["p_fcf", "fcf_yield", "roe", "op_margin", "debt_equity"]
+    if "degree_score" in frame.columns:
+        cols += ["cash_gap_pp", "score_earn", "score_cash",
+                 "score_backing", "score_quality", "score_growth",
+                 "score_book", "degree_flags"]
     return cols
 
 
@@ -343,6 +384,11 @@ with tab_screen:
             if enriched:
                 st.slider("Max price / free cash flow", 5.0, 200.0,
                           key="pfcf_max")
+                st.slider("Min degree score", 0.0, 100.0, key="degree_min",
+                          help="Distance-weighted value+cash-flow score "
+                               "(0-100). 60 is roughly 'at the gates on "
+                               "balance'. See 'How the degree score works' "
+                               "under Results.")
         with c2:
             if enriched:
                 st.slider("Min return on equity (%)", -20.0, 60.0,
@@ -368,6 +414,8 @@ with tab_screen:
     if s["pb_max"] < WIDE["pb_max"]:
         out = out[out["p_book"] <= s["pb_max"]]
     if enriched:
+        if s["degree_min"] > WIDE["degree_min"]:
+            out = out[out["degree_score"] >= s["degree_min"]]
         if s["pfcf_max"] < WIDE["pfcf_max"]:
             out = out[out["p_fcf"] <= s["pfcf_max"]]
         if s["roe_min"] > WIDE["roe_min"]:
@@ -384,6 +432,24 @@ with tab_screen:
         out = out[out["ret_6m"] >= s["ret6m_min"]]
     if s["from52w_max"] < WIDE["from52w_max"]:
         out = out[out["vs_52w_high"] >= -s["from52w_max"]]
+
+    # Sort: degree score first by default (it is the ranking the
+    # "Value by degree" preset exists for); the table headers also sort.
+    sort_options = {
+        "Degree score (high first)": ("degree_score", False),
+        "Market cap (high first)": ("market_cap_bn", False),
+        "Forward P/E (low first)": ("fwd_pe", True),
+        "6m return (high first)": ("ret_6m", False),
+        "Deepest fall from 52w high": ("vs_52w_high", True),
+    }
+    if not enriched:
+        sort_options.pop("Degree score (high first)")
+    sort_by = st.selectbox("Sort results by", list(sort_options),
+                           key="sort_by")
+    sort_col, sort_asc = sort_options[sort_by]
+    if sort_col in out.columns:
+        out = out.sort_values(sort_col, ascending=sort_asc,
+                              na_position="last")
 
     # --- At a glance: what the current screen actually found ---------------
     st.subheader("Results", divider=True)
@@ -413,6 +479,16 @@ with tab_screen:
                   "—")
         k4.metric("Median ROE" if enriched else "Median 6m return", "—")
 
+    if enriched and "degree_score" in out.columns and len(out):
+        med_deg = out["degree_score"].median()
+        n_deg = int((out["degree_score"] >= 60).sum())
+        st.caption(
+            f"Degree score: median {med_deg:.0f} in this selection · "
+            f"{n_deg} stock{'s' if n_deg != 1 else ''} score 60+ "
+            f"(at the gates on balance). The Gates column keeps the old "
+            f"pass/fail count for comparison."
+        )
+
     show = render_stock_table(out, result_columns(out))
     st.download_button(
         "Download results as CSV",
@@ -420,6 +496,35 @@ with tab_screen:
         file_name="sp500_screener.csv",
         mime="text/csv",
     )
+
+    if enriched:
+        with st.expander("How the degree score works"):
+            st.markdown(
+                "The binary gates (forward P/E ≤ 18, P/B ≤ 3, P/FCF ≤ 18, "
+                "ROE ≥ 12%) treat 18.2x and 32x forward earnings as the "
+                "same failure. The degree score instead measures "
+                "**distance** from each gate on a log scale: exactly at a "
+                "gate scores 60, half the gate multiple scores 90, double "
+                "scores 30. Six components, weighted:\n"
+                "- **Earn (25)** — forward P/E vs 18x\n"
+                "- **Cash (25)** — price/FCF vs 18x; non-positive FCF "
+                "scores 0\n"
+                "- **Backing (15)** — forward earnings yield minus FCF "
+                "yield. Near zero means earnings are cash; a 5pp gap "
+                "scores 0 (earnings absorbed by capex)\n"
+                "- **Quality (15)** — ROIC (else ROE) above 12%\n"
+                "- **Growth (10)** — PEG from forward vs trailing EPS; "
+                "shrinking forward EPS scores 0\n"
+                "- **Book (10)** — P/B vs 3x, dropped (not zeroed) when "
+                "buybacks or negative equity make P/B meaningless — "
+                "see Degree notes\n\n"
+                "The composite renormalises over the components present "
+                "and needs both Earn and Cash. Caveats: FCF is trailing "
+                "twelve months, so a capex trough depresses Cash and "
+                "Backing together (flagged in Degree notes); forward EPS "
+                "is a single consensus figure, so Growth inherits its "
+                "one-offs. A score is a ranking aid, not a valuation."
+            )
 
     with st.expander(
             "Chart — forward P/E vs "
@@ -457,6 +562,7 @@ with tab_screen:
         if enriched:
             agg["median_roe"] = ("roe", "median")
             agg["median_pfcf"] = ("p_fcf", "median")
+            agg["median_degree"] = ("degree_score", "median")
         summary = (
             df.groupby("sector").agg(**agg).sort_values("stocks", ascending=False)
             .reset_index().rename(columns={
@@ -466,6 +572,7 @@ with tab_screen:
                 "median_52w_change": "Median 52w change (%)",
                 "median_roe": "Median ROE (%)",
                 "median_pfcf": "Median price/FCF",
+                "median_degree": "Median degree score",
             })
         )
         fmt = {
@@ -476,6 +583,7 @@ with tab_screen:
         if enriched:
             fmt["Median ROE (%)"] = st.column_config.NumberColumn(format="%.1f")
             fmt["Median price/FCF"] = st.column_config.NumberColumn(format="%.1f")
+            fmt["Median degree score"] = st.column_config.NumberColumn(format="%.0f")
         st.dataframe(_heatmap(summary), width="stretch",
                      hide_index=True, column_config=fmt)
 
