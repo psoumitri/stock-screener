@@ -133,7 +133,8 @@ YAHOO_FIELDS = [
     "twoHundredDayAverageChangePercent", "beta", "sharesOutstanding",
 ]
 
-TV_FIELDS = ["name", "return_on_equity", "debt_to_equity",
+TV_FIELDS = ["name", "return_on_equity", "return_on_invested_capital",
+             "debt_to_equity",
              "price_free_cash_flow_ttm", "operating_margin_ttm",
              "gross_margin_ttm", "free_cash_flow_ttm",
              "Perf.6M", "Perf.3M"]
@@ -353,7 +354,9 @@ def addition_watchlist(candidates):
 TV_FULL_FIELDS = [
     "name", "close", "market_cap_basic", "price_earnings_ttm",
     "price_book_ratio", "dividends_yield_current",
-    "earnings_per_share_forecast_next_fy", "return_on_equity",
+    "earnings_per_share_forecast_next_fy",
+    "earnings_per_share_diluted_ttm", "return_on_equity",
+    "return_on_invested_capital",
     "debt_to_equity", "price_free_cash_flow_ttm",
     "operating_margin_ttm", "gross_margin_ttm", "free_cash_flow_ttm",
     "Perf.6M", "Perf.3M", "price_52_week_high", "price_52_week_low",
@@ -417,8 +420,13 @@ def fetch_yahoo(tickers):
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_tv_enrichment():
-    """One TradingView scan for the fields Yahoo's quote lacks."""
+def fetch_tv_enrichment(version=2):
+    """One TradingView scan for the fields Yahoo's quote lacks.
+
+    version=2 (2026-12-13): added return_on_invested_capital (roic) for
+    the degree score's quality component. The version argument busts
+    any stale cache holding the old column shape.
+    """
     _, df = _tv_scan("global", _tv_index_payload(TV_FIELDS, 510))
     if len(df) == 0:
         raise RuntimeError("TradingView returned 0 rows")
@@ -427,16 +435,17 @@ def fetch_tv_enrichment():
     # or the frame ends up with two 'ticker' columns and merges fail.
     df = df.drop(columns=["ticker"]).rename(columns={
         "name": "ticker", "return_on_equity": "roe",
+        "return_on_invested_capital": "roic",
         "debt_to_equity": "debt_equity", "price_free_cash_flow_ttm": "p_fcf",
         "operating_margin_ttm": "op_margin", "gross_margin_ttm": "gross_margin",
         "free_cash_flow_ttm": "fcf", "Perf.6M": "ret_6m", "Perf.3M": "ret_3m",
     })
-    return df[["ticker", "roe", "debt_equity", "p_fcf", "op_margin",
+    return df[["ticker", "roe", "roic", "debt_equity", "p_fcf", "op_margin",
                "gross_margin", "fcf", "ret_6m", "ret_3m"]]
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_tv_full():
+def fetch_tv_full(version=2):
     """Whole-table fallback from one TradingView scan (when Yahoo fails).
 
     Forward P/E is price / next-fiscal-year forecast EPS, computed here
@@ -444,6 +453,8 @@ def fetch_tv_full():
     Dividend yield and P/E come back in the same units as Yahoo's quote
     (percent for yield, ratio for P/E). No 52-week change column: the
     scan's 1-year performance field is blank unauthenticated.
+    version=2 (2026-12-13): added roic, eps_ttm and eps_fwd for the
+    degree score; the version argument busts stale caches.
     """
     _, df = _tv_scan("global", _tv_index_payload(TV_FULL_FIELDS, 510))
     if len(df) == 0:
@@ -452,8 +463,10 @@ def fetch_tv_full():
         "name": "ticker", "close": "price", "market_cap_basic": "market_cap",
         "price_earnings_ttm": "pe_ttm", "price_book_ratio": "p_book",
         "dividends_yield_current": "div_yield",
-        "earnings_per_share_forecast_next_fy": "eps_next_fy",
-        "return_on_equity": "roe", "debt_to_equity": "debt_equity",
+        "earnings_per_share_forecast_next_fy": "eps_fwd",
+        "earnings_per_share_diluted_ttm": "eps_ttm",
+        "return_on_equity": "roe", "return_on_invested_capital": "roic",
+        "debt_to_equity": "debt_equity",
         "price_free_cash_flow_ttm": "p_fcf",
         "operating_margin_ttm": "op_margin",
         "gross_margin_ttm": "gross_margin", "free_cash_flow_ttm": "fcf",
@@ -461,8 +474,167 @@ def fetch_tv_full():
         "price_52_week_high": "high_52w", "price_52_week_low": "low_52w",
         "beta_1_year": "beta",
     })
-    df["fwd_pe"] = (df["price"] / df["eps_next_fy"]).where(df["eps_next_fy"] > 0)
+    df["fwd_pe"] = (df["price"] / df["eps_fwd"]).where(df["eps_fwd"] > 0)
     return df[["ticker", "price", "market_cap", "pe_ttm", "fwd_pe", "p_book",
-               "div_yield", "roe", "debt_equity", "p_fcf", "op_margin",
+               "div_yield", "roe", "roic", "debt_equity", "p_fcf", "op_margin",
                "gross_margin", "fcf", "ret_6m", "ret_3m",
-               "high_52w", "low_52w", "beta"]]
+               "high_52w", "low_52w", "beta", "eps_ttm", "eps_fwd"]]
+
+
+# --- Degree scoring (2026-12-13) -----------------------------------------
+# The binary value+cash-flow gates (forward P/E <= 18, P/B <= 3,
+# P/FCF <= 18, ROE >= 12%) throw away how FAR a stock sits from each
+# threshold: a 1-of-4 stock at 18.2x forward earnings is not the same
+# proposition as a 1-of-4 at 32x. Degree scoring keeps the same gates
+# but scores distance from them on a log scale, and adds two measures
+# the gates miss: cash backing of earnings (forward earnings yield
+# minus FCF yield) and growth-adjusted cheapness (PEG from forward
+# vs trailing EPS). P/B is dropped (not zeroed) when buybacks have
+# shrunk book equity so far that the ratio measures capital return
+# rather than expensiveness, and likewise for negative book equity.
+DEGREE_GATES = {"fwd_pe": 18.0, "p_book": 3.0, "p_fcf": 18.0, "roe": 12.0}
+DEGREE_WEIGHTS = {"score_earn": 25, "score_cash": 25, "score_backing": 15,
+                  "score_quality": 15, "score_growth": 10, "score_book": 10}
+
+
+def _log_score(ratio, base=60.0, slope=30.0):
+    """0-100 score from a ratio > 1 meaning 'better than the gate'.
+
+    ratio 1.0 (exactly at the gate) -> base; each doubling of the
+    ratio adds `slope` points, each halving subtracts them.
+    """
+    import numpy as np
+
+    out = base + slope * np.log2(ratio.where(ratio > 0))
+    return out.clip(0, 100)
+
+
+def degree_scores(frame):
+    """Add degree scores (0-100) for the value + cash-flow lens.
+
+    Expects columns: fwd_pe, p_book, p_fcf, roe, fcf, market_cap, and
+    optionally roic, eps_ttm, eps_fwd (missing ones degrade to fewer
+    components, never to a crash). Returns the frame with:
+      degree_score   weighted composite (needs earnings + cash scores)
+      score_earn     forward P/E distance from 18x
+      score_cash     price/FCF distance from 18x (FCF <= 0 scores 0)
+      score_backing  earnings yield minus FCF yield (100 at gap <= 0,
+                     0 at a 5pp gap: earnings not converting to cash)
+      score_quality  ROIC (else ROE) distance above 12%
+      score_growth   PEG from forward vs trailing EPS (shrinking
+                     forward EPS scores 0)
+      score_book     P/B distance from 3x; blank when buybacks or
+                     negative equity make P/B meaningless
+      gates_passed   the old binary count, "n/4" (missing = fail)
+      degree_flags   plain-English caveats for the row
+    Weights: earnings 25, cash 25, backing 15, quality 15, growth 10,
+    book 10, renormalised over the components present.
+    """
+    import numpy as np
+
+    out = frame.copy()
+    for col in ("fwd_pe", "p_book", "p_fcf", "roe", "roic", "fcf",
+                "market_cap", "eps_ttm", "eps_fwd"):
+        if col not in out.columns:
+            out[col] = np.nan
+
+    # Earnings degree. A known non-positive forward EPS is a hard 0;
+    # a merely missing forward P/E stays unscored.
+    earn = _log_score(DEGREE_GATES["fwd_pe"] / out["fwd_pe"])
+    earn = earn.where(out["fwd_pe"] > 0)
+    earn = earn.mask(out["eps_fwd"] <= 0, 0.0)
+    out["score_earn"] = earn
+
+    # Cash degree. Known non-positive FCF is a hard 0 (the multiple is
+    # meaningless); missing FCF stays unscored. Where the vendor
+    # multiple is blank but FCF itself is present, derive it.
+    p_fcf_eff = out["p_fcf"].where(
+        out["p_fcf"].notna(),
+        (out["market_cap"] / out["fcf"]).where(out["fcf"] > 0))
+    out["p_fcf_eff"] = p_fcf_eff
+    cash = _log_score(DEGREE_GATES["p_fcf"] / p_fcf_eff)
+    cash = cash.where(p_fcf_eff > 0)
+    cash = cash.mask(out["fcf"] <= 0, 0.0)
+    out["score_cash"] = cash
+
+    # Book degree, dropped where P/B does not mean what the gate means.
+    book = _log_score(DEGREE_GATES["p_book"] / out["p_book"])
+    book = book.where(out["p_book"] > 0)
+    distorted = (out["p_book"] > 15) & (out["roe"] > 50)
+    neg_equity = out["p_book"] <= 0
+    book = book.mask(distorted | neg_equity)
+    out["score_book"] = book
+
+    # Quality degree on ROIC where available (ROE saturates for
+    # buyback-heavy balance sheets), else ROE. Gentler slope: 12% ->
+    # 50, 24% -> 75, 48% -> 100.
+    qual_src = out["roic"].where(out["roic"].notna(), out["roe"])
+    qual = _log_score(qual_src / DEGREE_GATES["roe"], base=50.0, slope=25.0)
+    qual = qual.where(qual_src > 0)
+    qual = qual.mask(qual_src <= 0, 0.0)
+    out["score_quality"] = qual
+
+    # Cash backing: forward earnings yield minus FCF yield, in
+    # percentage points. Near zero = earnings are cash; a wide gap =
+    # earnings absorbed by capex or working capital.
+    fcf_yield = out["fcf"] / out["market_cap"] * 100
+    earn_yield = 100 / out["fwd_pe"]
+    gap = earn_yield - fcf_yield
+    backing = (100 - 20 * gap).clip(0, 100)
+    backing = backing.where((out["fwd_pe"] > 0) & fcf_yield.notna())
+    out["score_backing"] = backing
+    out["cash_gap_pp"] = gap.where(backing.notna())
+
+    # Growth degree: PEG from implied forward EPS growth. Shrinking
+    # forward EPS scores 0 — the cheapness is a falling denominator.
+    growth = pd.Series(np.nan, index=out.index, dtype=float)
+    ok_eps = (out["eps_ttm"] > 0) & (out["eps_fwd"] > 0) & (out["fwd_pe"] > 0)
+    g = (out["eps_fwd"] / out["eps_ttm"] - 1).where(ok_eps)
+    peg = (out["fwd_pe"] / (g * 100)).where(g > 0)
+    growth = _log_score(1.5 / peg, base=60.0, slope=40.0)
+    growth = growth.mask(ok_eps & (g <= 0), 0.0)
+    out["score_growth"] = growth
+
+    # Composite over available components; earnings + cash required.
+    parts = list(DEGREE_WEIGHTS)
+    wsum = sum(out[p].notna() * DEGREE_WEIGHTS[p] for p in parts)
+    total = sum(out[p].fillna(0) * DEGREE_WEIGHTS[p] for p in parts)
+    composite = (total / wsum).where(wsum > 0)
+    composite = composite.where(out["score_earn"].notna()
+                                & out["score_cash"].notna())
+    out["degree_score"] = composite.round(1)
+    for p in parts:
+        out[p] = out[p].round(1)
+
+    # The old binary count, kept for continuity (missing = fail).
+    passed = (
+        (out["fwd_pe"] <= DEGREE_GATES["fwd_pe"]).fillna(False).astype(int)
+        + (out["p_book"] <= DEGREE_GATES["p_book"]).fillna(False).astype(int)
+        + ((out["p_fcf_eff"] > 0)
+           & (out["p_fcf_eff"] <= DEGREE_GATES["p_fcf"])).fillna(False).astype(int)
+        + (out["roe"] >= DEGREE_GATES["roe"]).fillna(False).astype(int)
+    )
+    out["gates_passed"] = passed.astype(str) + "/4"
+
+    def _flags(row):
+        notes = []
+        if row["p_book"] > 15 and row["roe"] > 50:
+            notes.append("P/B distorted by buybacks — book gate dropped")
+        if row["p_book"] <= 0:
+            notes.append("Negative book equity — book gate dropped")
+        if pd.notna(row["roe"]) and row["roe"] < 0:
+            notes.append("Negative ROE — check the balance sheet "
+                         "before trusting the multiples")
+        if pd.notna(row["cash_gap_pp"]) and row["cash_gap_pp"] >= 3:
+            notes.append("FCF well below earnings yield — "
+                         "check for a capex trough")
+        if pd.notna(row["eps_ttm"]) and pd.notna(row["eps_fwd"]) \
+                and row["eps_ttm"] > 0 and row["eps_fwd"] < row["eps_ttm"]:
+            notes.append("Forward EPS below trailing — "
+                         "check for one-off gains rolling off")
+        if pd.isna(row["degree_score"]):
+            notes.append("No degree score — earnings or cash data missing")
+        return "; ".join(notes)
+
+    out["degree_flags"] = out.apply(_flags, axis=1)
+    return out
