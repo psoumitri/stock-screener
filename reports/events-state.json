@@ -16,9 +16,9 @@
       "company": "Bloom Energy",
       "first_flagged": "2025-11-13",
       "flag_event": "AEP supply agreement, up to 1 GW of fuel cells",
-      "kill_switch": "Permit filings are not signed contracts; backlog must convert to revenue; 42x forward P/E leaves no room for a miss. Texas governor-elect Hinojosa campaigned on halting new data-centre approvals \u2014 a permitting risk on top of the pending TCEQ filing. 7 Dec: \u22129.4% after Bloomberg Intelligence cut its neocloud capex forecast ~40% (2027\u201330, to $754.8bn); Morningstar raised fair value to $102 (from $97) but calls the stock 'at best, priced to perfection' on negative Q3 operating cash flow \u2014 the BI cut is a demand-side risk for the whole AI-power theme. 9 Dec: Starbase City Commission APPROVED the SpaceX agreements 2\u20130 (~$556m payments through 2051, no city property tax in FY2027) \u2014 a gating item for the 4.3 GW permit story moves forward, but it is a municipal tax deal for SpaceX's campus, not a signed SpaceX\u2013Bloom contract; TCEQ standard permit no. 186012 still pending. 13 Dec: -23% in six sessions from the $227.18 close on 3 Dec, leaving the stock only ~8% above its pre-permit-report close ($163.02, 27 Nov); still no announced SpaceX order or forecast change. Citi estimates the 4.3 GW plan could be ~$14bn of product revenue vs 2026 guided revenue of $4.4-4.6bn.",
+      "kill_switch": "Permit filings are not signed contracts; backlog must convert to revenue; 42x forward P/E leaves no room for a miss. Texas governor-elect Hinojosa campaigned on halting new data-centre approvals \u2014 a permitting risk on top of the pending TCEQ filing. 7 Dec: \u22129.4% after Bloomberg Intelligence cut its neocloud capex forecast ~40% (2027\u201330, to $754.8bn); Morningstar raised fair value to $102 (from $97) but calls the stock 'at best, priced to perfection' on negative Q3 operating cash flow \u2014 the BI cut is a demand-side risk for the whole AI-power theme. 9 Dec: Starbase City Commission APPROVED the SpaceX agreements 2\u20130 (~$556m payments through 2051, no city property tax in FY2027) \u2014 a gating item for the 4.3 GW permit story moves forward, but it is a municipal tax deal for SpaceX's campus, not a signed SpaceX\u2013Bloom contract; TCEQ standard permit no. 186012 still pending. 13 Dec: -23% in six sessions from the $227.18 close on 3 Dec, leaving the stock only ~8% above its pre-permit-report close ($163.02, 27 Nov); still no announced SpaceX order or forecast change. Citi estimates the 4.3 GW plan could be ~$14bn of product revenue vs 2026 guided revenue of $4.4-4.6bn. 14 Dec: Starbase emissions-aggregation risk \u2014 the fuel-cell registration (~57t NOx, ~188t VOC, ~245t CO/yr at full load) and the separately registered gas turbines each sit under the 250-ton major-source threshold alone but exceed it combined; if TCEQ aggregates them (SpaceX argues they are economically distinct), major-source status adds public notice, a comment period and possible hearings \u2014 delay to the 4.3 GW build.",
       "last_price": 175.94,
-      "last_update": "2026-12-13",
+      "last_update": "2026-12-14",
       "price_at_flag": 103.55,
       "score": 7,
       "stage": "surging",
@@ -41,9 +41,9 @@
       "company": "Ciena Corporation",
       "first_flagged": "2026-12-13",
       "flag_event": "Fiscal Q4 2026 (10 Dec): revenue $1,797.6m +33% beat, FY27 guide raised to $8.6bn (+33%), record $10.9bn backlog, direct cloud +68%, $5bn buyback; EPS miss on $128m inventory charge drove -11.6% washout",
-      "kill_switch": "Q1 FY27 gross margin must land in the guided 44-45% range and inventory charges must stop (FY26 provisions $187m vs $48m a year earlier \u2014 a third charge reads as a pattern); two customers were ~42% of Q4 revenue, so one hyperscaler digestion quarter hits orders and the multiple together; supply constraints (optical components, ceramic packaging, memory, no balance before 2028) cap backlog conversion.",
+      "kill_switch": "Q1 FY27 gross margin must land in the guided 44-45% range and inventory charges must stop (FY26 provisions $187m vs $48m a year earlier \u2014 a third charge reads as a pattern); two customers were ~42% of Q4 revenue, so one hyperscaler digestion quarter hits orders and the multiple together; supply constraints (optical components, ceramic packaging, memory, no balance before 2028) cap backlog conversion. 14 Dec: post-print analyst reset \u2014 Raymond James cut target $600 to $399 and Rosenblatt to $365, both keeping Buy-type ratings; BofA named CIEN a top 2027 pick. Target cuts with ratings held, not a thesis change.",
       "last_price": 243.01,
-      "last_update": "2026-12-13",
+      "last_update": "2026-12-14",
       "price_at_flag": 243.01,
       "score": 7,
       "stage": "emerging",
@@ -61,17 +61,29 @@
       "stage": "emerging",
       "thesis": "E-signature leader pivoting to AI agreement management: IAM now 17.4% of ARR, large accounts (>$300k) +15%, record 33.4% non-GAAP operating margin and 37% FCF margin, buybacks shrinking the share count."
     },
+    "FISN": {
+      "company": "Deep Fission, Inc.",
+      "first_flagged": "2026-12-14",
+      "flag_event": "NRC settlement (3 Dec): 60-day docketing commitment on a complete licence application; binding 25-year GPDA Master Energy Purchase Agreement (20 Oct, 150 MW initial, no minimum purchase); +51.8% spike day 11 Dec on no new announcement",
+      "kill_switch": "The NRC declines to docket or the planned H1 2027 Part 57 application slips \u2014 the 60-day clock only starts on a complete application and the settlement commitment is not judicially enforceable; the Parsons demo slips again past Dec 2027 (already moved from Jul 2026) or 150 MW project financing does not close; GPDA's no-minimum-purchase MEPA stays paper and non-binding LOIs fail to convert to a priced offtake. Flagged after a +51.8% spike day (+146% in a month, ~$300m cap, no reactor revenue) \u2014 watch-only, do not chase; a full round-trip to the $3.36 pre-spike close crosses the $3.57 fading line.",
+      "last_price": 5.1,
+      "last_update": "2026-12-14",
+      "price_at_flag": 5.1,
+      "score": 5,
+      "stage": "emerging",
+      "thesis": "Borehole SMR (Gravity Reactor: pressurised-water reactor ~1 mile underground) aimed at dispatchable carbon-free baseload for AI data centres and industrial load \u2014 the same power bottleneck as Bloom, at pre-licence stage. DOE Reactor Pilot Program selection with approved Nuclear Safety Design Agreement; GPDA 25-year MEPA for Parsons, Kansas (150 MW targeted 30 Sep 2028, to 2,000 MW if demand grows, no minimum purchase); Endeavour Energy co-development and Blue Owl financing/outreach partnerships. Score 5 = substance 1, validation 1, structure 2, takeover 1, valuation 0."
+    },
     "NBIS": {
       "company": "Nebius Group",
       "first_flagged": "2026-12-03",
       "flag_event": "Snowflake named Nebius as a cloud-capacity partner on its Q3 earnings call; Rosenblatt reiterated Buy ($304); Jane Street disclosed 5.8% stake",
-      "kill_switch": "Customer concentration: Snowflake is one named customer of undisclosed size (Oracle reports 14 Dec); needs $17-20bn of customer prepayments in 2027 to fund build; Q3 operating income ($50.4m) did not cover interest ($112.5m); 2026 guidance already cut once on colocation delays; do not chase. Vineland, NJ residents sued Microsoft, Nebius and DataOne on 4 Dec over 62 gas generators at the site behind the $17.4bn Microsoft contract. Bloomberg Intelligence cut its neocloud capex forecast ~40% for 2027\u201330 \u2014 a demand-side headwind for the whole neocloud complex (NBIS \u22127.8% on 7 Dec). Nasdaq-100: pre-announcement analysis (IBD, 30 Nov close) has NBIS narrowly retaining its spot (~$27.8bn vs ~$27.5bn cutoff) while CoreWeave exits; official announcement after the close 11 Dec, effective 21 Dec \u2014 exclusion would mean passive selling. 11 Dec: -6.6% to $84.29, a second sharp down day (-9.9% on 10 Dec), now -27% vs the $114.85 flag \u2014 approaching, but not crossing, the -30% price-health fading threshold ($80.40). The slide is sector financing worry: Nscale paused its West Virginia campus (reported $45bn Anthropic contract) over unsecured financing, Wells Fargo warned neocloud credit risk is causing project delays, and Nvidia reportedly may rent Vera Rubin systems to regional clouds rather than sell hardware; a SueWallSt investigation notice (11 Dec) is examining the $40bn contracted-revenue disclosure and reported AI-cloud growth rate \u2014 a notice, not a finding. 12 Dec: Nasdaq-100 retention CONFIRMED from the official reconstitution list (published 11 Dec 8pm ET, effective 21 Dec) \u2014 Nebius stays, CoreWeave leaves after 182 days; no passive-selling overhang. Oracle reports 14 Dec. 13 Dec: Canaccord initiated Buy ($190 target), noting Q3 customer prepayments covered >100% of related capex; Rothschild & Redburn keeps a Sell on refinancing risk. Analyst initiation only \u2014 validation leg unchanged. Oracle reports 14 Dec (RPO $664bn is the deciding number).",
+      "kill_switch": "Customer concentration: Snowflake is one named customer of undisclosed size (Oracle reports 14 Dec); needs $17-20bn of customer prepayments in 2027 to fund build; Q3 operating income ($50.4m) did not cover interest ($112.5m); 2026 guidance already cut once on colocation delays; do not chase. Vineland, NJ residents sued Microsoft, Nebius and DataOne on 4 Dec over 62 gas generators at the site behind the $17.4bn Microsoft contract. Bloomberg Intelligence cut its neocloud capex forecast ~40% for 2027\u201330 \u2014 a demand-side headwind for the whole neocloud complex (NBIS \u22127.8% on 7 Dec). Nasdaq-100: pre-announcement analysis (IBD, 30 Nov close) has NBIS narrowly retaining its spot (~$27.8bn vs ~$27.5bn cutoff) while CoreWeave exits; official announcement after the close 11 Dec, effective 21 Dec \u2014 exclusion would mean passive selling. 11 Dec: -6.6% to $84.29, a second sharp down day (-9.9% on 10 Dec), now -27% vs the $114.85 flag \u2014 approaching, but not crossing, the -30% price-health fading threshold ($80.40). The slide is sector financing worry: Nscale paused its West Virginia campus (reported $45bn Anthropic contract) over unsecured financing, Wells Fargo warned neocloud credit risk is causing project delays, and Nvidia reportedly may rent Vera Rubin systems to regional clouds rather than sell hardware; a SueWallSt investigation notice (11 Dec) is examining the $40bn contracted-revenue disclosure and reported AI-cloud growth rate \u2014 a notice, not a finding. 12 Dec: Nasdaq-100 retention CONFIRMED from the official reconstitution list (published 11 Dec 8pm ET, effective 21 Dec) \u2014 Nebius stays, CoreWeave leaves after 182 days; no passive-selling overhang. Oracle reports 14 Dec. 13 Dec: Canaccord initiated Buy ($190 target), noting Q3 customer prepayments covered >100% of related capex; Rothschild & Redburn keeps a Sell on refinancing risk. Analyst initiation only \u2014 validation leg unchanged. Oracle reports 14 Dec (RPO $664bn is the deciding number). 14 Dec: Cloudflare partnership integrates security/load-balancing tools into the Nebius console and expands the reseller network \u2014 ecosystem distribution, no capacity or dollar figure, validation leg unchanged. Weekend coverage amplified the $40bn contracted-revenue investigation scrutiny (still a notice, not a finding). Nvidia's 10-Q ($32bn cloud-capacity commitments, up to $9.5bn credit-support guarantees to neoclouds) confirms vendor support and dependence on it. Oracle reports tonight 14 Dec \u2014 RPO conversion and Snowflake sizing are the deciding read; a close below $80.40 flips NBIS to fading.",
       "last_price": 84.29,
-      "last_update": "2026-12-13",
+      "last_update": "2026-12-14",
       "price_at_flag": 114.85,
       "score": 6,
       "stage": "emerging",
-      "thesis": "Neocloud GPU capacity for AI training/inference: the enterprise pipeline (Meta, Microsoft) is turning into live customers, with Snowflake the first named on a public earnings call. From 1 Dec, Nebius is also selling through a partner ecosystem (CDW, World Wide Technology, TD SYNNEX, AIXIA, Ethos) \u2014 deals already closed through the channel include a global investment firm's multiyear HGX B300 agreement via CDW/TD SYNNEX, a stealth AI company's GB300 NVL72 via CDW, and a robotics developer's HGX B300 via WWT. Nasdaq-100 retention effectively decided on the 30 Nov close (~$27.8bn vs the $27.5bn cutoff)."
+      "thesis": "Neocloud GPU capacity for AI training/inference: the enterprise pipeline (Meta, Microsoft) is turning into live customers, with Snowflake the first named on a public earnings call. From 1 Dec, Nebius is also selling through a partner ecosystem (CDW, World Wide Technology, TD SYNNEX, AIXIA, Ethos) \u2014 deals already closed through the channel include a global investment firm's multiyear HGX B300 agreement via CDW/TD SYNNEX, a stealth AI company's GB300 NVL72 via CDW, and a robotics developer's HGX B300 via WWT. Nasdaq-100 retention effectively decided on the 30 Nov close (~$27.8bn vs the $27.5bn cutoff). Cloudflare (Dec 2026) adds security/edge tooling to the Nebius console and its reseller reach."
     },
     "NTSK": {
       "company": "Netskope",
@@ -103,7 +115,8 @@
     {
       "bottleneck": "grid connection delays",
       "leaders": [
-        "BE"
+        "BE",
+        "FISN"
       ],
       "theme": "AI data-centre power"
     },
@@ -150,5 +163,5 @@
       "theme": "AI optical interconnect"
     }
   ],
-  "updated": "2026-12-13"
+  "updated": "2026-12-14"
 }
