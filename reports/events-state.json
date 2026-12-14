@@ -1,4 +1,12 @@
 {
+  "excluded": [
+    {
+      "company": "Nebius Group",
+      "reason": "Removed from the watchlist at Soumitri's direction on 14 Dec 2026. Excluded: do not re-add, rescore or brief NBIS in event-opportunities runs unless Soumitri asks.",
+      "removed": "2026-12-14",
+      "ticker": "NBIS"
+    }
+  ],
   "ipo_watch": [
     {
       "company": "Etched",
@@ -73,18 +81,6 @@
       "stage": "emerging",
       "thesis": "Borehole SMR (Gravity Reactor: pressurised-water reactor ~1 mile underground) aimed at dispatchable carbon-free baseload for AI data centres and industrial load \u2014 the same power bottleneck as Bloom, at pre-licence stage. DOE Reactor Pilot Program selection with approved Nuclear Safety Design Agreement; GPDA 25-year MEPA for Parsons, Kansas (150 MW targeted 30 Sep 2028, to 2,000 MW if demand grows, no minimum purchase); Endeavour Energy co-development and Blue Owl financing/outreach partnerships. Score 5 = substance 1, validation 1, structure 2, takeover 1, valuation 0."
     },
-    "NBIS": {
-      "company": "Nebius Group",
-      "first_flagged": "2026-12-03",
-      "flag_event": "Snowflake named Nebius as a cloud-capacity partner on its Q3 earnings call; Rosenblatt reiterated Buy ($304); Jane Street disclosed 5.8% stake",
-      "kill_switch": "Customer concentration: Snowflake is one named customer of undisclosed size (Oracle reports 14 Dec); needs $17-20bn of customer prepayments in 2027 to fund build; Q3 operating income ($50.4m) did not cover interest ($112.5m); 2026 guidance already cut once on colocation delays; do not chase. Vineland, NJ residents sued Microsoft, Nebius and DataOne on 4 Dec over 62 gas generators at the site behind the $17.4bn Microsoft contract. Bloomberg Intelligence cut its neocloud capex forecast ~40% for 2027\u201330 \u2014 a demand-side headwind for the whole neocloud complex (NBIS \u22127.8% on 7 Dec). Nasdaq-100: pre-announcement analysis (IBD, 30 Nov close) has NBIS narrowly retaining its spot (~$27.8bn vs ~$27.5bn cutoff) while CoreWeave exits; official announcement after the close 11 Dec, effective 21 Dec \u2014 exclusion would mean passive selling. 11 Dec: -6.6% to $84.29, a second sharp down day (-9.9% on 10 Dec), now -27% vs the $114.85 flag \u2014 approaching, but not crossing, the -30% price-health fading threshold ($80.40). The slide is sector financing worry: Nscale paused its West Virginia campus (reported $45bn Anthropic contract) over unsecured financing, Wells Fargo warned neocloud credit risk is causing project delays, and Nvidia reportedly may rent Vera Rubin systems to regional clouds rather than sell hardware; a SueWallSt investigation notice (11 Dec) is examining the $40bn contracted-revenue disclosure and reported AI-cloud growth rate \u2014 a notice, not a finding. 12 Dec: Nasdaq-100 retention CONFIRMED from the official reconstitution list (published 11 Dec 8pm ET, effective 21 Dec) \u2014 Nebius stays, CoreWeave leaves after 182 days; no passive-selling overhang. Oracle reports 14 Dec. 13 Dec: Canaccord initiated Buy ($190 target), noting Q3 customer prepayments covered >100% of related capex; Rothschild & Redburn keeps a Sell on refinancing risk. Analyst initiation only \u2014 validation leg unchanged. Oracle reports 14 Dec (RPO $664bn is the deciding number). 14 Dec: Cloudflare partnership integrates security/load-balancing tools into the Nebius console and expands the reseller network \u2014 ecosystem distribution, no capacity or dollar figure, validation leg unchanged. Weekend coverage amplified the $40bn contracted-revenue investigation scrutiny (still a notice, not a finding). Nvidia's 10-Q ($32bn cloud-capacity commitments, up to $9.5bn credit-support guarantees to neoclouds) confirms vendor support and dependence on it. Oracle reports tonight 14 Dec \u2014 RPO conversion and Snowflake sizing are the deciding read; a close below $80.40 flips NBIS to fading.",
-      "last_price": 84.29,
-      "last_update": "2026-12-14",
-      "price_at_flag": 114.85,
-      "score": 6,
-      "stage": "emerging",
-      "thesis": "Neocloud GPU capacity for AI training/inference: the enterprise pipeline (Meta, Microsoft) is turning into live customers, with Snowflake the first named on a public earnings call. From 1 Dec, Nebius is also selling through a partner ecosystem (CDW, World Wide Technology, TD SYNNEX, AIXIA, Ethos) \u2014 deals already closed through the channel include a global investment firm's multiyear HGX B300 agreement via CDW/TD SYNNEX, a stealth AI company's GB300 NVL72 via CDW, and a robotics developer's HGX B300 via WWT. Nasdaq-100 retention effectively decided on the 30 Nov close (~$27.8bn vs the $27.5bn cutoff). Cloudflare (Dec 2026) adds security/edge tooling to the Nebius console and its reseller reach."
-    },
     "NTSK": {
       "company": "Netskope",
       "first_flagged": "2026-12-03",
@@ -140,13 +136,6 @@
         "NTSK"
       ],
       "theme": "AI security & post-quantum encryption"
-    },
-    {
-      "bottleneck": "GPU compute supply for AI training and inference",
-      "leaders": [
-        "NBIS"
-      ],
-      "theme": "AI neocloud capacity"
     },
     {
       "bottleneck": "agreement workflow automation",
