@@ -14,9 +14,12 @@ alone and the enrichment-only filters are hidden.
 Layout: one screen per job, in the order you use them. The Screener
 tab holds the presets, all the filters and the results table — nothing
 hides in the sidebar, so it works the same on an iPad as on a desktop.
-Fallen angels and Event opportunities are the idea lists; Index
-rebalancing is the quarterly index mechanics, kept last. Sector
-medians live inside the Screener tab, not as a tab of their own.
+Fallen angels and Event opportunities are the idea lists; AI Value
+Flow is the dated, sourced map of who pays whom across the AI
+compute stack (static snapshot in ai_value_flow.py, not a live
+feed); Index rebalancing is the quarterly index mechanics, kept
+last. Sector medians live inside the Screener tab, not as a tab of
+their own.
 
 See README.md for the honest limitations.
 """
@@ -31,6 +34,12 @@ from data import (SP500_ADD_MCAP_MIN, addition_watchlist, degree_scores,
                    fetch_tv_candidates, fetch_tv_enrichment, fetch_tv_full,
                    fetch_universe, fetch_yahoo, next_sp500_share_update,
                    removal_scores)
+from ai_value_flow import (AI_CHIP_SHARE, AI_CHIP_SHARE_NOTE, AS_OF,
+                           BOTTLENECKS, CAPACITY_GW, CORRECTIONS,
+                           FOUNDRY_NOTE, FOUNDRY_SHARE, HBM_SHARE,
+                           KEY_NUMBERS, LAYERS, LEASES_NOT_COMMENCED,
+                           LEASES_NOTE, RELATIONSHIPS, RENT_FLOWS,
+                           RENTER_CAPACITY, rent_sankey, rent_totals)
 from events import latest_report_path, list_reports, load_state
 
 ALL_SECTORS = "All sectors"
@@ -350,9 +359,9 @@ def render_stock_table(frame, cols_show):
 
 
 # --- Tabs: one screen per job, in the order you use them ------------------
-tab_screen, tab_angels, tab_events, tab_rebal = st.tabs(
+tab_screen, tab_angels, tab_events, tab_flow, tab_rebal = st.tabs(
     ["Screener", "Fallen angels", "Event opportunities",
-     "Index rebalancing"])
+     "AI Value Flow", "Index rebalancing"])
 
 with tab_screen:
     # Presets first: pick a lens, then refine it with the filters below.
@@ -722,6 +731,170 @@ with tab_events:
             "listing opens >50% above its IPO price, it is watch-only — "
             "don't chase the open."
         )
+
+with tab_flow:
+    st.subheader("AI Value Flow", divider=True)
+    st.write(
+        "How value flows across the AI compute stack — who needs "
+        "compute, who builds it, who supplies the chips, and who "
+        "collects rent at each layer. Money flows down the stack; "
+        "compute flows back up. The old map (Google builds for "
+        "Google, Meta for Meta) is dead: everyone builds for "
+        "themselves **and** rents from everyone else, including "
+        "direct competitors, because energised power — not chips — "
+        "is the bottleneck, and buffer capacity beats ownership "
+        "when a site comes online late."
+    )
+    st.caption(
+        f"Dated snapshot as of {AS_OF}, not a live feed. Every "
+        "figure is sourced and labelled by confidence in "
+        "ai_value_flow.py; the source chat and claim-by-claim "
+        "verification are in reports/2026/ "
+        "(ai-value-flow-source-chat-2026-12-15.md and "
+        "ai-value-flow-verification-2026-12-15.md). A map for "
+        "understanding the web, not a buy list."
+    )
+
+    st.subheader("The layers — who collects rent where", divider=True)
+    st.dataframe(
+        pd.DataFrame(LAYERS).rename(columns={
+            "layer": "Layer", "who": "Who", "collects": "Collects",
+            "bottleneck": "Bottleneck"}),
+        width="stretch", hide_index=True)
+    st.write(
+        "**The pattern:** Oracle and SpaceXAI collect compute rent "
+        "from everyone in layer 2; TSMC collects wafer/packaging "
+        "rent from everyone in layer 4. The pure renters (OpenAI, "
+        "Anthropic) own almost nothing and finance compute with "
+        "contracted rent; the hyperscalers self-fund most of their "
+        "build but still rent buffer capacity. Intel collects rent "
+        "from almost no one in AI yet — it is the insurance policy "
+        "(second-source foundry option), not a participant."
+    )
+
+    st.subheader("Disclosed compute rent — tenant → landlord",
+                 divider=True)
+    st.plotly_chart(rent_sankey(), width="stretch")
+    by_landlord, _by_tenant = rent_totals()
+    st.caption(
+        "Widths are disclosed monthly contract rates at different "
+        "dates, mostly cancellable on 90 days' notice — do not "
+        "read their sum ("
+        + ", ".join(f"{k} ${v:.2f}bn/month of disclosed rates"
+                    for k, v in by_landlord.items())
+        + ") as a verified December run-rate. Anthropic's rate "
+        "stepped up from $1.25bn/month (May 2026) to ~$3.1bn/month "
+        "at full delivery; only the later rate is drawn."
+    )
+    st.dataframe(
+        pd.DataFrame([{
+            "Tenant": f["tenant"], "Landlord": f["landlord"],
+            "$bn/month": f["bn_per_month"], "Terms": f["label"],
+            "Confidence": f["confidence"], "Note": f["note"],
+        } for f in RENT_FLOWS]),
+        width="stretch", hide_index=True,
+        column_config={"$bn/month": st.column_config.NumberColumn(
+            format="$%.2f")})
+
+    st.subheader("Who builds / rents for whom", divider=True)
+    st.write(
+        "Unweighted — most of these deals disclose capacity or "
+        "GPU counts, not a monthly rate, and filed aggregates "
+        "that name no vendors are never split across rows."
+    )
+    st.dataframe(
+        pd.DataFrame(RELATIONSHIPS, columns=[
+            "Tenant / buyer", "Landlord / supplier", "Scale",
+            "Evidence"]),
+        width="stretch", hide_index=True)
+
+    st.subheader("Capacity — AI IT power by owner (GW)",
+                 divider=True)
+    cap = pd.DataFrame(CAPACITY_GW, columns=[
+        "Company", "Now (GW)", "Peak planned (GW)", "Role"])
+    fig = px.bar(
+        cap.melt(id_vars=["Company", "Role"],
+                 value_vars=["Now (GW)", "Peak planned (GW)"],
+                 var_name="When", value_name="GW"),
+        x="Company", y="GW", color="When", barmode="group",
+        title="Epoch AI estimate, refreshed 15 Dec 2026 — frontier "
+              "AI campuses only, not total cloud")
+    st.plotly_chart(fig, width="stretch")
+    st.dataframe(cap, width="stretch", hide_index=True)
+    st.write("**Pure renters (contracted/secured, corrected):**")
+    for name, amount, note in RENTER_CAPACITY:
+        st.write(f"- **{name}: {amount}.** {note}")
+
+    st.subheader("Chips — design, foundry, memory", divider=True)
+    st.write(
+        "Everything funnels through one box in the middle: TSMC "
+        "foundry and CoWoS packaging, with HBM as the second "
+        "bottleneck. Designers queue at the same line."
+    )
+    col_design, col_foundry, col_hbm = st.columns(3)
+    with col_design:
+        st.plotly_chart(px.bar(
+            pd.DataFrame(AI_CHIP_SHARE, columns=["Designer", "%"]),
+            x="%", y="Designer", orientation="h",
+            title="AI chip share % (analyst est.)"), width="stretch")
+    with col_foundry:
+        st.plotly_chart(px.bar(
+            pd.DataFrame(FOUNDRY_SHARE, columns=["Foundry", "%"]),
+            x="%", y="Foundry", orientation="h",
+            title="Foundry revenue share % Q3 2026"), width="stretch")
+    with col_hbm:
+        st.plotly_chart(px.bar(
+            pd.DataFrame(HBM_SHARE, columns=["HBM supplier", "%"]),
+            x="%", y="HBM supplier", orientation="h",
+            title="HBM revenue share % Q3 2026"), width="stretch")
+    st.caption(AI_CHIP_SHARE_NOTE)
+    st.caption(FOUNDRY_NOTE)
+    st.write("**Bottlenecks:**")
+    for name, note in BOTTLENECKS:
+        st.write(f"- **{name}.** {note}")
+
+    st.subheader("Financing — leases not yet commenced",
+                 divider=True)
+    st.write(
+        "Much of the web is financed by leases, JVs and "
+        "commitments that sit off balance sheet until the data "
+        "centre starts. Latest filed figures:"
+    )
+    leases = pd.DataFrame(LEASES_NOT_COMMENCED, columns=[
+        "Company", "$bn", "As of", "Source"])
+    st.plotly_chart(px.bar(
+        leases, x="Company", y="$bn",
+        title="Future payments, leases not yet commenced ($bn)"),
+        width="stretch")
+    st.dataframe(
+        leases, width="stretch", hide_index=True,
+        column_config={"$bn": st.column_config.NumberColumn(
+            format="$%.1f")})
+    st.caption(LEASES_NOTE)
+
+    st.subheader("Key numbers", divider=True)
+    st.dataframe(
+        pd.DataFrame(KEY_NUMBERS, columns=[
+            "Item", "Figure", "Detail / source"]),
+        width="stretch", hide_index=True)
+
+    with st.expander("Corrections to the source chat — read before "
+                     "quoting it"):
+        st.markdown(
+            "The source chat (reports/2026/"
+            "ai-value-flow-source-chat-2026-12-15.md) was verified "
+            "claim by claim; the full evidence table is in "
+            "reports/2026/ai-value-flow-verification-2026-12-15.md. "
+            "Material corrections:\n\n"
+            + "\n".join(f"- {c}" for c in CORRECTIONS)
+            + "\n\nPress-reported figures (Reflection AI rate, "
+            "Meta–Google >$10bn, Meta–Oracle ~$20bn talks) are "
+            "labelled as such and never summed into filed "
+            "aggregates. Analyst estimates (chip shares, CoWoS "
+            "allocation/waits, Epoch GW) carry their method and "
+            "date wherever shown."
+        )
+
 
 with tab_rebal:
     st.subheader("Index rebalancing", divider=True)
