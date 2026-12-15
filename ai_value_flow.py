@@ -603,7 +603,10 @@ def multilayer_sankey_html(height=840):
             "value": round(gw, 3), "basis": basis,
             "colour": STAGE_COLOURS[s],
         } for s, src, tgt, gw, basis in links],
-        "stageNames": _STAGE_NAMES,
+        # Short headers: the full names ran into the next column.
+        "stageNames": ["Platform", "Hyperscaler", "Chip + HBM",
+                       "Foundry"],
+        "stageNamesFull": _STAGE_NAMES,
         "height": height,
     }
     return _SANKEY_HTML.replace("__PAYLOAD__", _json.dumps(payload))
@@ -656,10 +659,10 @@ function draw(){
   svg.setAttribute('height',H);
   svg.innerHTML='';
   const colX=[8,W*0.345,W*0.675,W-18];
-  const top=34, plotH=H-top-8, nodeW=16;
+  const top=46, plotH=H-top-8, nodeW=16;
   // stage headers
   D.stageNames.forEach((name,s)=>{
-    const t=el('text',{x:colX[s]+(s===3?nodeW:0),y:20,'class':'stage',
+    const t=el('text',{x:colX[s]+(s===3?nodeW:0),y:26,'class':'stage',
       'text-anchor':s===3?'end':'start'});
     t.textContent=name; svg.appendChild(t);
   });
@@ -693,8 +696,12 @@ function draw(){
     // Flow value at the ribbon midpoint: always shown for large
     // flows, revealed for the rest when its path is highlighted,
     // so from -> to values are readable without hovering each one.
-    const lt=el('text',{'class':'linklabel'+(l.value>=2.5?' big':''),
-      x:mx, y:(l.sy0+l.sy1+l.ty0+l.ty1)/4+4});
+    const frac=[0.34,0.5,0.66][l.s.stage];
+    const lx=x0+(x1-x0)*frac;
+    const ease=frac*frac*(3-2*frac);
+    const ly=((l.sy0+l.sy1)/2)*(1-ease)+((l.ty0+l.ty1)/2)*ease+4;
+    const lt=el('text',{'class':'linklabel'+(l.value>=3.5?' big':''),
+      x:lx, y:ly});
     lt.textContent=l.value.toFixed(l.value<0.1?2:1)+' GW';
     svg.appendChild(lt); linkLabelEls.push(lt);
   });
@@ -743,7 +750,7 @@ function draw(){
     p.addEventListener('mouseleave',clear);});
   nodeEls.forEach((r,i)=>{const n=nodes[i];
     r.addEventListener('mouseenter',ev=>{highlight([n.id]);
-      showTip('<b>'+n.label+'</b><br>'+D.stageNames[n.stage],ev);});
+      showTip('<b>'+n.label+'</b><br>'+D.stageNamesFull[n.stage],ev);});
     r.addEventListener('mousemove',ev=>showTip(tip.innerHTML,ev));
     r.addEventListener('mouseleave',clear);});
 }
