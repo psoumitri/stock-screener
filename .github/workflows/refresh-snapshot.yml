@@ -1,0 +1,40 @@
+name: Refresh data snapshot
+
+# Yahoo rate-limits Streamlit Cloud's shared IPs, so the app serves
+# a persisted snapshot instead of fetching cold on every redeploy.
+# This job fetches once per weekday after the US close and
+# force-pushes snapshot.csv + snapshot_meta.json to the orphan
+# data-snapshot branch (single commit, no history bloat on main).
+# The app reads that branch by default; Refresh in the UI still
+# does a live fetch. If both Yahoo and TradingView fail here, the
+# job fails and yesterday's snapshot stays live.
+
+on:
+  schedule:
+    - cron: "30 21 * * 1-5"  # 21:30 UTC, after US close
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python scripts/refresh_snapshot.py
+      - name: Publish snapshot to data-snapshot branch
+        run: |
+          cp data/snapshot.csv data/snapshot_meta.json /tmp/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan data-snapshot-tmp
+          git rm -rf . >/dev/null
+          cp /tmp/snapshot.csv /tmp/snapshot_meta.json .
+          git add snapshot.csv snapshot_meta.json
+          git commit -m "Data snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f origin HEAD:data-snapshot
