@@ -631,36 +631,50 @@ def multilayer_sankey_html(height=960):
     links = multilayer_flows()
     totals = multilayer_totals()
     stages = _stage_order(totals)
-    nodes = []
-    index = {}
-    for stage, names in enumerate(stages):
-        total = sum(totals[stage].values())
-        centres = _node_centres(stage, names, totals)
-        for name, centre in zip(names, centres):
-            gw = totals[stage][name]
-            gw_text = f"{gw:.2f}" if gw < 0.1 else f"{gw:.1f}"
-            index[(stage, name)] = len(nodes)
-            nodes.append({
-                "id": len(nodes), "stage": stage, "name": name,
-                "label": f"{name} {gw_text} GW", "gw": gw,
-                "share": gw / total, "cy": centre,
-                "colour": (HBM_COLOUR if _is_memory(stage, name)
-                           else STAGE_COLOURS[stage]),
-            })
+    # Collapsed HBM: every HBM maker fabricates only in its own
+    # fabs, so provider -> own fab is a ribbon to itself. The
+    # three makers become single nodes between the chip and
+    # foundry columns (display stage 4), lower half; the top
+    # half is simply Chips -> Foundry.
+    display = []  # (display_stage, source_stage, name, centre)
+    for stage in (0, 1):
+        centres = _node_centres(stage, stages[stage], totals)
+        display += [(stage, stage, n, c)
+                    for n, c in zip(stages[stage], centres)]
+    for stage in (2, 3):
+        centres = _node_centres(stage, stages[stage], totals)
+        display += [(stage, stage, n, c)
+                    for n, c in zip(stages[stage], centres)
+                    if not _is_memory(stage, n)]
+    centres = _node_centres(2, stages[2], totals)
+    display += [(4, 2, n, c) for n, c in zip(stages[2], centres)
+                if _is_memory(2, n)]
+    grand = sum(totals[0].values())
+    nodes, index = [], {}
+    for disp_stage, src_stage, name, centre in display:
+        gw = totals[src_stage][name]
+        gw_text = f"{gw:.2f}" if gw < 0.1 else f"{gw:.1f}"
+        index[(src_stage, name)] = len(nodes)
+        nodes.append({
+            "id": len(nodes), "stage": disp_stage, "name": name,
+            "label": f"{name} {gw_text} GW", "gw": gw,
+            "share": gw / grand, "cy": centre,
+            "colour": (HBM_COLOUR if disp_stage == 4
+                       else STAGE_COLOURS[disp_stage]),
+        })
+    shown = [(s, src, tgt, gw, basis) for s, src, tgt, gw, basis
+             in links if not (s == 2 and "(HBM)" in src)]
     payload = {
         "nodes": nodes,
         "links": [{
             "source": index[(s, src)], "target": index[(s + 1, tgt)],
             "value": round(gw, 3), "basis": basis,
-            # Ribbons into/out of an HBM provider are teal, so the
-            # memory flow reads separately from chip design.
-            "colour": (HBM_COLOUR if "(HBM)" in src or "(HBM)" in tgt
+            "colour": (HBM_COLOUR if "(HBM)" in tgt
                        else STAGE_COLOURS[s]),
-        } for s, src, tgt, gw, basis in links],
-        # Short headers: the full names ran into the next column.
-        "stageNames": ["Platform", "Hyperscaler", "Chip + HBM",
+        } for s, src, tgt, gw, basis in shown],
+        "stageNames": ["Platform", "Hyperscaler", "Chips",
                        "Foundry"],
-        "stageNamesFull": _STAGE_NAMES,
+        "stageNamesFull": _STAGE_NAMES + ["HBM (own fabs)"],
         "height": height,
     }
     return _SANKEY_HTML.replace("__PAYLOAD__", _json.dumps(payload))
@@ -669,8 +683,8 @@ def multilayer_sankey_html(height=960):
 _SANKEY_HTML = r"""
 <div id="avf-wrap" style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:auto;">
 <div id="avf-title" style="font-weight:700;font-size:17px;margin:2px 0 8px;">
-AI value flow — platform → hyperscaler → chip + HBM providers → foundry
-<span style="font-weight:400;font-size:13px;opacity:.75;">(GW peak-planned, modelled — green = chip design, teal = HBM; hover to trace a path)</span></div>
+AI value flow — platform → hyperscaler → chips → foundry, with HBM below
+<span style="font-weight:400;font-size:13px;opacity:.75;">(GW peak-planned, modelled — top: chips → foundry; below: HBM makers, each in its own fabs; hover to trace a path)</span></div>
 <svg id="avf-svg" width="100%" style="min-width:980px;display:block;" role="img" aria-label="Multi-layer Sankey diagram"></svg>
 <div id="avf-tip" style="position:fixed;pointer-events:none;opacity:0;transition:opacity .12s;
 background:rgba(20,20,20,.92);color:#fff;padding:8px 10px;border-radius:8px;
@@ -728,7 +742,7 @@ function draw(){
   svg.setAttribute('viewBox','0 0 '+W+' '+H);
   svg.setAttribute('height',H);
   svg.innerHTML='';
-  const colX=[8,W*0.345,W*0.675,W-18];
+  const colX=[8,W*0.30,W*0.55,W-18,W*0.72];
   const top=78, plotH=H-top-8, nodeW=16;
   const nodes=D.nodes.map(n=>Object.assign({},n,{
     x:colX[n.stage], cy:top+n.cy*plotH,
@@ -779,25 +793,20 @@ function draw(){
     t.textContent=n.label; svg.appendChild(t); labelEls.push(t);
   });
   linkLabelEls.forEach(lt=>svg.appendChild(lt));
-  // Divider between the chip-design section (top) and the HBM
-  // section (below) within the chip+HBM column.
-  const MEMFAB=['SK hynix fab','Samsung Memory','Micron fab'];
-  [[2,n=>n.name.includes('(HBM)'),'HBM ↓'],
-   [3,n=>MEMFAB.includes(n.name),'memory ↓']].forEach(([st,isMem,txt])=>{
-    const upper=nodes.filter(n=>n.stage===st&&!isMem(n));
-    const lower=nodes.filter(n=>n.stage===st&&isMem(n));
-    if(!upper.length||!lower.length)return;
-    const yDiv=(Math.max(...upper.map(n=>n.y1))+
-                Math.min(...lower.map(n=>n.y0)))/2;
-    const x1=st===3?colX[3]-190:colX[2]-26;
-    const x2=st===3?colX[3]+16:colX[2]+170;
-    svg.appendChild(el('line',{x1:x1,x2:x2,y1:yDiv,y2:yDiv,
-      stroke:'rgba(120,120,120,.55)','stroke-width':1,
-      'stroke-dasharray':'5 4'}));
-    const dl=el('text',{x:x1-4,y:yDiv+4,'text-anchor':'end',
-      'font-size':'11px',opacity:.75});
-    dl.textContent=txt; svg.appendChild(dl);
-  });
+  // One divider across the right half: logic (chips -> foundry)
+  // above, collapsed HBM makers below.
+  const chipNodes=nodes.filter(n=>n.stage===2);
+  const hbmNodes=nodes.filter(n=>n.stage===4);
+  if(chipNodes.length&&hbmNodes.length){
+    const yDiv=(Math.max(...chipNodes.map(n=>n.y1))+
+                Math.min(...hbmNodes.map(n=>n.y0)))/2;
+    svg.appendChild(el('line',{x1:colX[2]-26,x2:W-2,
+      y1:yDiv,y2:yDiv,stroke:'rgba(120,120,120,.55)',
+      'stroke-width':1,'stroke-dasharray':'5 4'}));
+    const dl=el('text',{x:colX[4],y:yDiv-10,'class':'stage'});
+    dl.textContent='HBM — made in own fabs';
+    svg.appendChild(dl);
+  }
   // Stage headers last, so node bars/ribbons can never cover them.
   D.stageNames.forEach((name,s)=>{
     const t=el('text',{x:colX[s]+(s===3?nodeW:0),y:30,'class':'stage',
