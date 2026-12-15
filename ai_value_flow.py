@@ -909,7 +909,7 @@ function draw(){
     svg.appendChild(el('line',{x1:colX[2]-26,x2:W-2,
       y1:yDiv,y2:yDiv,stroke:'rgba(120,120,120,.55)',
       'stroke-width':1,'stroke-dasharray':'5 4'}));
-    const dl=el('text',{x:colX[4],y:yDiv-10,'class':'stage'});
+    const dl=el('text',{x:(colX[2]+W)/2,y:yDiv+24,'class':'stage','text-anchor':'middle'});
     dl.textContent='HBM — made in own fabs';
     svg.appendChild(dl);
   }
