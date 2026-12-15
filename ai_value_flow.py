@@ -704,7 +704,7 @@ def _sankey_dataset(links):
     }
 
 
-def multilayer_sankey_html(height=1080):
+def multilayer_sankey_html(height=1080, theme=None):
     """Interactive HTML/SVG version of the multi-layer Sankey.
 
     Plotly's Sankey hover only darkens the single link segment
@@ -731,11 +731,15 @@ def multilayer_sankey_html(height=1080):
         "stageNamesFull": _STAGE_NAMES + ["HBM (own fabs)"],
         "height": height,
     }
-    return _SANKEY_HTML.replace("__PAYLOAD__", _json.dumps(payload))
+    theme_class = {"dark": "avf-dark", "light": "avf-light"}.get(
+        theme, "")
+    return (_SANKEY_HTML
+            .replace("__THEME_CLASS__", theme_class)
+            .replace("__PAYLOAD__", _json.dumps(payload)))
 
 
 _SANKEY_HTML = r"""
-<div id="avf-wrap" style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:auto;">
+<div id="avf-wrap" class="__THEME_CLASS__" style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:auto;">
 <div id="avf-title" style="font-weight:700;font-size:17px;margin:2px 0 8px;">
 AI value flow — platform → hyperscaler → chips → foundry, with HBM below
 <span style="font-weight:400;font-size:13px;opacity:.75;">(GW, modelled — top: chips → foundry; below: HBM makers, each in its own fabs; hover to trace a path)</span></div>
@@ -797,12 +801,14 @@ text-shadow:0 1px 3px rgba(0,0,0,.75);}}
 <script>
 (function(){
 try{
+  if(!document.getElementById('avf-wrap').className){
   const bg=getComputedStyle(window.parent.document.body).backgroundColor;
   const m=bg.match(/\d+(\.\d+)?/g);
   if(m&&m.length>=3){
     const lum=(0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255;
     document.getElementById('avf-wrap').classList.add(
       lum<0.5?'avf-dark':'avf-light');
+  }
   }
 }catch(e){/* cross-origin or no parent: OS scheme applies */}
 const P=__PAYLOAD__;
