@@ -129,3 +129,51 @@ as anything other than press-reported; identity of SpaceXAI's
 unnamed $1.11bn/month customer and of Intel's first 18A-P
 customer; any per-customer split of Oracle's $42bn or Meta's
 $40bn.
+
+## Addendum (15 Dec 2026): multi-layer Sankey model
+
+The tab's headline Sankey is platform → hyperscaler/landlord →
+chip + HBM providers → foundry/fab, in GW of peak-planned AI IT
+power. Why GW: SpaceXAI is the only landlord with disclosed
+$/month rates; Oracle/AWS/Azure/CoreWeave disclose GW, GPU counts,
+RPO or contract totals, so a $/month multi-landlord Sankey would
+require inventing prices.
+
+Inputs and modelling choices, explicitly:
+
+- Landlord totals are Epoch AI peak-planned IT power by chip
+  owner, refreshed 15 Dec 2026 (Gridvara aggregation): Meta
+  7.56 GW, Google 6.23, Oracle 5.94 (0.90 now), Microsoft Azure
+  4.17, Amazon AWS 3.96, SpaceXAI 2.14, CoreWeave 1.70 tracked
+  peak (0.68 now). CoreWeave company-reported figures are larger
+  — over 1.7 GW active / over 4.6 GW contracted power at
+  30 Sep 2026 (Q3 2026 10-Q) — so neoclouds are understated in
+  the Epoch-tracked frontier-campus frame.
+- Platform → landlord splits are modelled from the disclosed
+  relationships in §1–§4 (e.g. OpenAI mostly Oracle/Azure/
+  CoreWeave; Anthropic AWS/Google/SpaceXAI; Meta mostly
+  self-build plus Oracle/CoreWeave buffer). No source discloses
+  tenant-by-tenant GW; splits are estimates that sum to the
+  Epoch landlord totals.
+- Landlord → chip mix is estimated per landlord (e.g. SpaceXAI
+  and CoreWeave all-Nvidia; Google mostly TPU; AWS mostly
+  Trainium; Meta Nvidia + custom MTIA). Then each landlord's
+  flow splits 55% chip design / 45% HBM by accelerator
+  bill-of-materials value, because HBM is ~45–52% of a Blackwell
+  GPU's BOM (BOM teardown estimates, 2026; e.g. Wing VC memory
+  triopoly note, Silicon Analysts cost bridge). Without the
+  split, chip and HBM providers would double-count the same GW.
+- HBM splits by Counterpoint Q3 2026 revenue share (SK hynix
+  44 / Samsung 35 / Micron 21) for every landlord — an
+  approximation; actual allocations vary by customer.
+- Provider → foundry: Nvidia/TPU/Trainium wafers at TSMC;
+  custom ASIC mostly TSMC with some Samsung; AMD mostly TSMC;
+  Intel accelerators split TSMC (Gaudi) / Intel Foundry; HBM
+  made in SK hynix / Samsung / Micron's own fabs. CoWoS
+  packaging (mostly TSMC) sits inside the foundry layer.
+
+Resulting shape (31.7 GW total): Nvidia is the largest provider
+node, the HBM triopoly together outweighs every other chip
+designer, TSMC takes ~54% of the foundry/fab flow, memory fabs
+~45%, and Intel Foundry under 0.1 GW — a rounding error. Read
+the shape, not the second decimal.
