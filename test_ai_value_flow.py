@@ -6,8 +6,7 @@ Streamlit run).
 
 from ai_value_flow import (CAPACITY_GW, LAYERS, RENT_FLOWS,
                            multilayer_flows, multilayer_sankey,
-                           multilayer_totals, rent_sankey,
-                           rent_totals, validate)
+                           multilayer_totals, rent_totals, validate)
 
 
 def test_validate():
@@ -40,15 +39,6 @@ def test_rent_flows_are_disclosed_rates_only():
 def test_capacity_now_not_above_peak():
     for _company, now, peak, _role in CAPACITY_GW:
         assert 0 < now <= peak
-
-
-def test_sankey_shape():
-    fig = rent_sankey()
-    sankey = fig.data[0]
-    labels = list(sankey.node.label)
-    assert "SpaceXAI" in labels
-    assert len(sankey.link.value) == len(RENT_FLOWS)
-    assert all(v > 0 for v in sankey.link.value)
 
 
 def test_multilayer_conservation():
@@ -105,7 +95,6 @@ if __name__ == "__main__":
     test_layers_top_to_bottom()
     test_rent_flows_are_disclosed_rates_only()
     test_capacity_now_not_above_peak()
-    test_sankey_shape()
     test_multilayer_conservation()
     test_multilayer_sankey_shape()
     print("test_ai_value_flow: all tests passed")

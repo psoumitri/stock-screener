@@ -319,38 +319,6 @@ def _rgba(hex_colour, alpha):
 STAGE_COLOURS = ["#4C78A8", "#F58518", "#54A24B", "#B279A2"]
 
 
-def rent_sankey():
-    """Plotly Sankey of disclosed rent flows ($bn/month)."""
-    import plotly.graph_objects as go
-
-    tenants = [f["tenant"] for f in RENT_FLOWS]
-    landlords = sorted({f["landlord"] for f in RENT_FLOWS})
-    labels = tenants + landlords
-    index = {name: i for i, name in enumerate(labels)}
-    fig = go.Figure(go.Sankey(
-        arrangement="snap",
-        node={"label": labels, "pad": 24, "thickness": 18,
-              "color": [STAGE_COLOURS[0]] * len(tenants)
-                       + [STAGE_COLOURS[1]] * len(landlords)},
-        link={
-            "color": [_rgba(STAGE_COLOURS[0], 0.45)] * len(RENT_FLOWS),
-            "source": [index[f["tenant"]] for f in RENT_FLOWS],
-            "target": [index[f["landlord"]] for f in RENT_FLOWS],
-            "value": [f["bn_per_month"] for f in RENT_FLOWS],
-            "customdata": [f["label"] for f in RENT_FLOWS],
-            "hovertemplate": "%{source.label} → %{target.label}<br>"
-                             "$%{value:.2f}bn/month<br>%{customdata}"
-                             "<extra></extra>",
-        },
-    ))
-    fig.update_layout(
-        title="Disclosed compute rent, $bn/month (tenant → landlord)",
-        height=420, margin={"l": 10, "r": 10, "t": 50, "b": 10},
-        font={"size": 13, "color": "#111111"},
-    )
-    return fig
-
-
 # --- Multi-layer Sankey: platform -> landlord -> chip -> foundry --------
 # One picture of the whole stack. Flow unit: GW of peak-planned AI IT
 # power (Epoch AI owner totals, refreshed 15 Dec 2026), allocated
@@ -362,8 +330,9 @@ def rent_sankey():
 # on whom, and how completely everything funnels to TSMC), not the
 # second decimal.
 #
-# Why the rent Sankey above only has SpaceXAI on the right: SpaceXAI
-# is the only landlord with disclosed $/month contract rates.
+# Why GW, not dollars: SpaceXAI is the only landlord with
+# disclosed $/month contract rates (RENT_FLOWS above, kept as
+# evidence; no longer charted — it only ever showed SpaceXAI).
 # Oracle, AWS, Azure and CoreWeave disclose GW, GPU counts, RPO or
 # contract totals — not monthly rent — so a $/month Sankey including
 # them would require inventing prices. GW is the common unit that
