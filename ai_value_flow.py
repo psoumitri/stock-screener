@@ -778,6 +778,7 @@ stroke:var(--avf-bg);stroke-width:2;}
 #avf-svg.dim .node,#avf-svg.dim .label{opacity:.25;}
 #avf-svg.dim .link.hot{opacity:.96;stroke:#fff;stroke-width:1.6;}
 #avf-svg.dim .node.hot,#avf-svg.dim .label.hot{opacity:1;}
+#avf-svg.dim .node.hot{filter:brightness(1.12);}
 #avf-svg .linklabel{font-size:12px;font-weight:700;opacity:0;
 pointer-events:none;transition:opacity .15s;text-anchor:middle;}
 #avf-svg .linklabel.big{opacity:.92;}
