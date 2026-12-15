@@ -784,15 +784,21 @@ pointer-events:none;transition:opacity .15s;text-anchor:middle;}
 #avf-svg.dim .linklabel{opacity:0;}
 #avf-svg.dim .linklabel.hot{opacity:1;}
 /* Dark: saturated ribbons, softened dimming, readable values. */
-#avf-wrap.avf-dark #avf-svg .link{fill-opacity:.82;stroke:rgba(0,0,0,.5);}
-#avf-wrap.avf-dark #avf-svg.dim .link{opacity:.13;}
+#avf-wrap.avf-dark #avf-svg .link{fill-opacity:.62;stroke:rgba(0,0,0,.5);}
+#avf-wrap.avf-dark #avf-svg.dim .link{opacity:.05;}
+#avf-wrap.avf-dark #avf-svg.dim .link.hot{opacity:1;fill-opacity:1;
+stroke:#ffffff;stroke-width:2;
+filter:drop-shadow(0 0 5px rgba(255,255,255,.55));}
 #avf-wrap.avf-dark #avf-svg.dim .node,
 #avf-wrap.avf-dark #avf-svg.dim .label{opacity:.38;}
 #avf-wrap.avf-dark #avf-svg .linklabel{fill:#ffffff;
 text-shadow:0 1px 3px rgba(0,0,0,.75);}
 @media (prefers-color-scheme:dark){
-#avf-wrap:not(.avf-light) #avf-svg .link{fill-opacity:.82;stroke:rgba(0,0,0,.5);}
-#avf-wrap:not(.avf-light) #avf-svg.dim .link{opacity:.13;}
+#avf-wrap:not(.avf-light) #avf-svg .link{fill-opacity:.62;stroke:rgba(0,0,0,.5);}
+#avf-wrap:not(.avf-light) #avf-svg.dim .link{opacity:.05;}
+#avf-wrap:not(.avf-light) #avf-svg.dim .link.hot{opacity:1;fill-opacity:1;
+stroke:#ffffff;stroke-width:2;
+filter:drop-shadow(0 0 5px rgba(255,255,255,.55));}
 #avf-wrap:not(.avf-light) #avf-svg.dim .node,
 #avf-wrap:not(.avf-light) #avf-svg.dim .label{opacity:.38;}
 #avf-wrap:not(.avf-light) #avf-svg .linklabel{fill:#ffffff;
