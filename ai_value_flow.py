@@ -611,7 +611,7 @@ def multilayer_sankey():
     return fig
 
 
-def multilayer_sankey_html(height=960):
+def multilayer_sankey_html(height=1080):
     """Interactive HTML/SVG version of the multi-layer Sankey.
 
     Plotly's Sankey hover only darkens the single link segment
@@ -713,7 +713,7 @@ transition:opacity .15s;}
 #avf-svg.dim .node,#avf-svg.dim .label{opacity:.22;}
 #avf-svg.dim .link.hot{opacity:.96;stroke:#fff;stroke-width:1.6;}
 #avf-svg.dim .node.hot,#avf-svg.dim .label.hot{opacity:1;}
-#avf-svg.dim .label.hot{font-weight:700;}
+
 #avf-svg .linklabel{font-size:12px;font-weight:700;opacity:0;
 pointer-events:none;transition:opacity .15s;text-anchor:middle;}
 #avf-svg .linklabel.big{opacity:.92;}
@@ -778,7 +778,7 @@ function draw(){
     const lx=x0+(x1-x0)*frac;
     const ease=frac*frac*(3-2*frac);
     const ly=((l.sy0+l.sy1)/2)*(1-ease)+((l.ty0+l.ty1)/2)*ease+4;
-    const lt=el('text',{'class':'linklabel'+(l.value>=3.5?' big':''),
+    const lt=el('text',{'class':'linklabel'+(l.value>=4.5?' big':''),
       x:lx, y:ly});
     lt.textContent=l.value.toFixed(l.value<0.1?2:1)+' GW';
     linkLabelEls.push(lt);  // appended later, above ribbons
