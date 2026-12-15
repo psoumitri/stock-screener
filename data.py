@@ -638,3 +638,124 @@ def degree_scores(frame):
 
     out["degree_flags"] = out.apply(_flags, axis=1)
     return out
+
+
+# --- Persisted snapshot -------------------------------------------------
+# Streamlit Cloud containers are ephemeral and share IPs Yahoo
+# rate-limits (401/429), so every redeploy/restart used to mean a
+# cold Yahoo fetch that often failed, dropping the app to the
+# TradingView fallback. Instead, a scheduled GitHub Action
+# (.github/workflows/refresh-snapshot.yml) fetches once a day and
+# force-pushes the table to an orphan `data-snapshot` branch; the
+# app serves that snapshot by default and only calls Yahoo when
+# the user presses Refresh. A seed snapshot is bundled in data/ so
+# the app also works before the first Action run / offline.
+# No external database: 503 rows once a day is a file, not a service.
+import datetime as _datetime
+import json as _json
+import os as _os
+
+SNAPSHOT_DIR = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
+                             "data")
+SNAPSHOT_CSV = _os.path.join(SNAPSHOT_DIR, "snapshot.csv")
+SNAPSHOT_META = _os.path.join(SNAPSHOT_DIR, "snapshot_meta.json")
+SNAPSHOT_BASE_URL = ("https://raw.githubusercontent.com/psoumitri/"
+                     "stock-screener/data-snapshot")
+
+
+def load_live_table():
+    """Fetch and merge universe + Yahoo (+ TradingView enrichment).
+
+    Returns dict(df, source, enriched, fetched_at, yahoo_error,
+    enrich_error). df is the merged table before derived columns
+    (vs_52w_high, degree scores), which the app computes itself —
+    so a snapshot never freezes old formulas. Falls back to the
+    TradingView whole-table scan when Yahoo refuses; raises only
+    when both sources fail.
+    """
+    universe = fetch_universe()
+    fetched_at = _datetime.datetime.now(_datetime.timezone.utc)
+    try:
+        yahoo = fetch_yahoo(universe["ticker"].tolist())
+    except Exception as yahoo_error:  # noqa: BLE001 — TV fallback
+        tv_full = fetch_tv_full()
+        df = universe.merge(tv_full, on="ticker", how="left")
+        df["fcf_yield"] = df["fcf"] / df["market_cap"] * 100
+        return {"df": df, "source": "tradingview", "enriched": True,
+                "fetched_at": fetched_at, "yahoo_error": yahoo_error,
+                "enrich_error": None}
+    enrich_error = None
+    try:
+        tv = fetch_tv_enrichment()
+        enriched = True
+    except Exception as exc:  # noqa: BLE001 — degrade, don't die
+        tv, enriched, enrich_error = None, False, exc
+    df = universe.merge(yahoo, on="ticker", how="left",
+                        suffixes=("", "_yahoo"))
+    if enriched:
+        df = df.merge(tv, on="ticker", how="left")
+        df["fcf_yield"] = df["fcf"] / df["market_cap"] * 100
+    return {"df": df, "source": "yahoo", "enriched": enriched,
+            "fetched_at": fetched_at, "yahoo_error": None,
+            "enrich_error": enrich_error}
+
+
+# Only the columns the app reads — Yahoo's quote object carries
+# ~70 fields, most of them junk for this table.
+SNAPSHOT_COLUMNS = [
+    "ticker", "company", "sector", "industry", "price", "market_cap",
+    "pe_ttm", "fwd_pe", "p_book", "div_yield", "high_52w", "low_52w",
+    "ret_52w", "vs_50d", "vs_200d", "beta", "epsForward",
+    "epsTrailingTwelveMonths", "eps_fwd", "eps_ttm", "roe", "roic",
+    "debt_equity", "p_fcf", "op_margin", "gross_margin", "fcf",
+    "fcf_yield", "ret_6m", "ret_3m",
+]
+
+
+def save_snapshot(result, directory=SNAPSHOT_DIR):
+    """Write a load_live_table() result as snapshot.csv + meta JSON."""
+    _os.makedirs(directory, exist_ok=True)
+    df = result["df"]
+    df = df[[c for c in SNAPSHOT_COLUMNS if c in df.columns]]
+    df.to_csv(_os.path.join(directory, "snapshot.csv"), index=False)
+    meta = {
+        "fetched_at": result["fetched_at"].astimezone(
+            _datetime.timezone.utc).isoformat(),
+        "source": result["source"],
+        "enriched": bool(result["enriched"]),
+        "rows": int(len(result["df"])),
+    }
+    with open(_os.path.join(directory, "snapshot_meta.json"), "w") as fh:
+        _json.dump(meta, fh, indent=2)
+    return meta
+
+
+def _snapshot_result(df, meta):
+    return {"df": df, "source": meta["source"],
+            "enriched": bool(meta["enriched"]),
+            "fetched_at": _datetime.datetime.fromisoformat(
+                meta["fetched_at"]),
+            "yahoo_error": None, "enrich_error": None,
+            "snapshot": True}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_snapshot():
+    """Latest persisted snapshot: data-snapshot branch, else bundled.
+
+    Raises if neither is readable, so the caller can fall through
+    to a live fetch.
+    """
+    try:
+        meta = requests.get(f"{SNAPSHOT_BASE_URL}/snapshot_meta.json",
+                            timeout=10).json()
+        csv = requests.get(f"{SNAPSHOT_BASE_URL}/snapshot.csv",
+                           timeout=20).text
+        df = pd.read_csv(io.StringIO(csv))
+        if len(df) < 100 or "ticker" not in df.columns:
+            raise RuntimeError("remote snapshot looks truncated")
+        return _snapshot_result(df, meta)
+    except Exception:  # noqa: BLE001 — bundled seed is the fallback
+        with open(SNAPSHOT_META) as fh:
+            meta = _json.load(fh)
+        return _snapshot_result(pd.read_csv(SNAPSHOT_CSV), meta)
