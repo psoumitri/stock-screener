@@ -615,32 +615,56 @@ def multilayer_sankey():
     return fig
 
 
-def multilayer_sankey_html(height=1080):
-    """Interactive HTML/SVG version of the multi-layer Sankey.
+# Epoch AI owner IT power, operating now (GW, 15 Dec 2026).
+# Peak-planned equivalents are the landlord totals in the flows.
+LANDLORD_NOW_GW = {
+    "Google Cloud": 3.43, "Meta (self-build)": 2.90,
+    "Amazon AWS": 1.87, "SpaceXAI": 1.61,
+    "Microsoft Azure": 1.52, "Oracle (OCI)": 0.90,
+    "CoreWeave / neoclouds": 0.68,
+}
 
-    Plotly's Sankey hover only darkens the single link segment
-    under the cursor — it cannot trace a flow through the layers,
-    and labels sit on pale ribbons. This self-contained SVG (no
-    CDN, no dependencies) does the job properly:
-    - hovering any ribbon or node highlights its whole path
-      (everything upstream and downstream of it) at full opacity
-      with a bright white edge, and dims the rest;
-    - labels are dark, larger, and haloed;
-    - a tooltip shows GW and the basis for each flow.
-    Layout reuses the same spread node centres as the Plotly
-    version so tiny-node labels cannot collide.
-    """
-    import json as _json
 
-    links = multilayer_flows()
+def _flows_now():
+    """Peak flows scaled to operating-now: each landlord's flows
+    scale by Epoch now/peak, preserving platform splits and chip
+    mixes. Modelled — Epoch publishes landlord totals, not the
+    platform allocation of current capacity."""
+    peak = multilayer_flows()
     totals = multilayer_totals()
+    ratio = {name: LANDLORD_NOW_GW[name] / totals[1][name]
+             for name in LANDLORD_NOW_GW}
+    provider_now, provider_peak = {}, {}
+    for s, src, tgt, gw, _b in peak:
+        if s == 1:
+            provider_now[tgt] = provider_now.get(tgt, 0) + gw * ratio[src]
+            provider_peak[tgt] = provider_peak.get(tgt, 0) + gw
+    out = []
+    for s, src, tgt, gw, basis in peak:
+        if s == 0:
+            out.append((s, src, tgt, gw * ratio[tgt],
+                        basis + " (scaled to operating now)"))
+        elif s == 1:
+            out.append((s, src, tgt, gw * ratio[src], basis))
+        else:
+            out.append((s, src, tgt,
+                        gw * provider_now[src] / provider_peak[src],
+                        basis))
+    return out
+
+
+def _sankey_dataset(links):
+    totals = [{}, {}, {}, {}]
+    for stage, source, target, gw, _basis in links:
+        if stage == 0:
+            totals[0][source] = totals[0].get(source, 0) + gw
+        elif stage == 2:
+            totals[2][source] = totals[2].get(source, 0) + gw
+            totals[3][target] = totals[3].get(target, 0) + gw
+        elif stage == 1:
+            totals[1][source] = totals[1].get(source, 0) + gw
     stages = _stage_order(totals)
-    # Collapsed HBM: every HBM maker fabricates only in its own
-    # fabs, so provider -> own fab is a ribbon to itself. The
-    # three makers become single nodes between the chip and
-    # foundry columns (display stage 4), lower half; the top
-    # half is simply Chips -> Foundry.
-    display = []  # (display_stage, source_stage, name, centre)
+    display = []
     for stage in (0, 1):
         centres = _node_centres(stage, stages[stage], totals)
         display += [(stage, stage, n, c)
@@ -668,7 +692,7 @@ def multilayer_sankey_html(height=1080):
         })
     shown = [(s, src, tgt, gw, basis) for s, src, tgt, gw, basis
              in links if not (s == 2 and "(HBM)" in src)]
-    payload = {
+    return {
         "nodes": nodes,
         "links": [{
             "source": index[(s, src)], "target": index[(s + 1, tgt)],
@@ -676,6 +700,32 @@ def multilayer_sankey_html(height=1080):
             "colour": (HBM_COLOUR if "(HBM)" in tgt
                        else STAGE_COLOURS[s]),
         } for s, src, tgt, gw, basis in shown],
+        "totalGw": round(grand, 1),
+    }
+
+
+def multilayer_sankey_html(height=1080):
+    """Interactive HTML/SVG version of the multi-layer Sankey.
+
+    Plotly's Sankey hover only darkens the single link segment
+    under the cursor — it cannot trace a flow through the layers,
+    and labels sit on pale ribbons. This self-contained SVG (no
+    CDN, no dependencies) does the job properly:
+    - hovering any ribbon or node highlights its whole path
+      (everything upstream and downstream of it) at full opacity
+      with a bright white edge, and dims the rest;
+    - labels are dark, larger, and haloed;
+    - a tooltip shows GW and the basis for each flow.
+    Layout reuses the same spread node centres as the Plotly
+    version so tiny-node labels cannot collide.
+    """
+    import json as _json
+
+    payload = {
+        "datasets": {
+            "peak": _sankey_dataset(multilayer_flows()),
+            "now": _sankey_dataset(_flows_now()),
+        },
         "stageNames": ["Platform", "Hyperscaler", "Chips",
                        "Foundry"],
         "stageNamesFull": _STAGE_NAMES + ["HBM (own fabs)"],
@@ -688,7 +738,12 @@ _SANKEY_HTML = r"""
 <div id="avf-wrap" style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:auto;">
 <div id="avf-title" style="font-weight:700;font-size:17px;margin:2px 0 8px;">
 AI value flow — platform → hyperscaler → chips → foundry, with HBM below
-<span style="font-weight:400;font-size:13px;opacity:.75;">(GW peak-planned, modelled — top: chips → foundry; below: HBM makers, each in its own fabs; hover to trace a path)</span></div>
+<span style="font-weight:400;font-size:13px;opacity:.75;">(GW, modelled — top: chips → foundry; below: HBM makers, each in its own fabs; hover to trace a path)</span></div>
+<div style="margin:4px 0 8px;">
+<button id="avf-peak" class="avf-btn avf-on">Peak-planned</button>
+<button id="avf-now" class="avf-btn">Operating now</button>
+<span id="avf-total" style="font-size:13px;opacity:.75;margin-left:8px;"></span>
+</div>
 <svg id="avf-svg" width="100%" style="min-width:980px;display:block;" role="img" aria-label="Multi-layer Sankey diagram"></svg>
 <div id="avf-tip" style="position:fixed;pointer-events:none;opacity:0;transition:opacity .12s;
 background:rgba(20,20,20,.92);color:#fff;padding:8px 10px;border-radius:8px;
@@ -696,6 +751,10 @@ font-size:13px;line-height:1.35;max-width:340px;z-index:50;"></div>
 </div>
 <style>
 #avf-wrap{color:#14202e;}
+.avf-btn{font:inherit;font-size:13px;padding:4px 12px;margin-right:6px;
+border-radius:999px;border:1px solid rgba(128,128,128,.6);
+background:transparent;color:inherit;cursor:pointer;}
+.avf-btn.avf-on{background:#4C78A8;color:#fff;border-color:#4C78A8;}
 @media (prefers-color-scheme:dark){#avf-wrap{color:#f2f5f8;}}
 /* Streamlit theme can differ from the OS scheme; JS detects the
    app background and sets .avf-dark/.avf-light, which win. */
@@ -737,13 +796,20 @@ try{
       lum<0.5?'avf-dark':'avf-light');
   }
 }catch(e){/* cross-origin or no parent: OS scheme applies */}
-const D=__PAYLOAD__;
+const P=__PAYLOAD__;
+let avfMode='peak';
 const svg=document.getElementById('avf-svg');
 const tip=document.getElementById('avf-tip');
 const NS='http://www.w3.org/2000/svg';
 function el(name,attrs){const e=document.createElementNS(NS,name);
 for(const k in attrs)e.setAttribute(k,attrs[k]);return e;}
 function draw(){
+  const D=Object.assign({},P,P.datasets[avfMode]);
+  document.getElementById('avf-total').textContent=
+    D.totalGw+' GW '+(avfMode==='peak'?'peak-planned':'operating now')+
+    ' (Epoch AI, modelled splits)';
+  document.getElementById('avf-peak').classList.toggle('avf-on',avfMode==='peak');
+  document.getElementById('avf-now').classList.toggle('avf-on',avfMode==='now');
   const W=svg.clientWidth||1100, H=D.height;
   svg.setAttribute('viewBox','0 0 '+W+' '+H);
   svg.setAttribute('height',H);
@@ -859,6 +925,8 @@ function draw(){
     r.addEventListener('mousemove',ev=>showTip(tip.innerHTML,ev));
     r.addEventListener('mouseleave',clear);});
 }
+document.getElementById('avf-peak').onclick=()=>{avfMode='peak';draw();};
+document.getElementById('avf-now').onclick=()=>{avfMode='now';draw();};
 draw();
 let timer; addEventListener('resize',()=>{clearTimeout(timer);
   timer=setTimeout(draw,150);});
