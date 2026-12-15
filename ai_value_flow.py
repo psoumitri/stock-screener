@@ -510,6 +510,34 @@ def _stage_order(totals):
     return stages
 
 
+def _node_centres(stage, names, totals):
+    """Vertical centre per node. The chip+HBM column gets a real
+    gap between its sections — chips in the top band, HBM in the
+    bottom band — so the smallest chip node (Intel) cannot drift
+    into the HBM section when labels are spread."""
+    total = sum(totals[stage].values())
+    if stage != 2:
+        centres, y = [], 0.02
+        for name in names:
+            share = totals[stage][name] / total
+            centres.append(min(0.98, y + share / 2))
+            y += share
+        return _spread_centres(centres)
+    chips = [n for n in names if "(HBM)" not in n]
+    hbm = [n for n in names if "(HBM)" in n]
+    centres = {}
+    for group, lo, hi in ((chips, 0.02, 0.50), (hbm, 0.58, 0.98)):
+        group_total = sum(totals[stage][n] for n in group)
+        y = lo
+        for name in group:
+            share = (totals[stage][name] / group_total) * (hi - lo)
+            centres[name] = y + share / 2
+            y += share
+    ordered = _spread_centres([centres[n] for n in names],
+                              min_gap=0.042)
+    return ordered
+
+
 def multilayer_sankey():
     """Plotly Sankey: platform (left) -> landlord -> chip -> foundry."""
     import plotly.graph_objects as go
@@ -523,12 +551,7 @@ def multilayer_sankey():
     index = {}
     for stage, names in enumerate(stages):
         total = sum(totals[stage].values())
-        centres, y = [], 0.02
-        for name in names:
-            share = totals[stage][name] / total
-            centres.append(min(0.98, y + share / 2))
-            y += share
-        centres = _spread_centres(centres)
+        centres = _node_centres(stage, names, totals)
         for name, centre in zip(names, centres):
             index[(stage, name)] = len(labels)
             gw = totals[stage][name]
@@ -598,12 +621,7 @@ def multilayer_sankey_html(height=840):
     index = {}
     for stage, names in enumerate(stages):
         total = sum(totals[stage].values())
-        centres, y = [], 0.02
-        for name in names:
-            share = totals[stage][name] / total
-            centres.append(min(0.98, y + share / 2))
-            y += share
-        centres = _spread_centres(centres)
+        centres = _node_centres(stage, names, totals)
         for name, centre in zip(names, centres):
             gw = totals[stage][name]
             gw_text = f"{gw:.2f}" if gw < 0.1 else f"{gw:.1f}"
