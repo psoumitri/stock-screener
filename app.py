@@ -39,7 +39,8 @@ from ai_value_flow import (AI_CHIP_SHARE, AI_CHIP_SHARE_NOTE, AS_OF,
                            FOUNDRY_NOTE, FOUNDRY_SHARE, HBM_SHARE,
                            KEY_NUMBERS, LAYERS, LEASES_NOT_COMMENCED,
                            LEASES_NOTE, RELATIONSHIPS, RENT_FLOWS,
-                           RENTER_CAPACITY, rent_sankey, rent_totals)
+                           MULTILAYER_NOTE, RENTER_CAPACITY,
+                           multilayer_sankey, rent_sankey, rent_totals)
 from events import latest_report_path, list_reports, load_state
 
 ALL_SECTORS = "All sectors"
@@ -755,6 +756,34 @@ with tab_flow:
         "understanding the web, not a buy list."
     )
 
+    st.subheader("The whole stack in one picture", divider=True)
+    st.write(
+        "Platform / lab on the left, foundry on the right, every "
+        "layer in between: platform → hyperscaler/landlord → "
+        "chip + HBM providers → foundry/fab. Who the capacity is "
+        "for, who builds and operates it, whose chips and memory "
+        "fill it, and whose fabs those are made in. Read the "
+        "shape: the pure renters "
+        "(OpenAI, Anthropic) spread across every landlord; Google, "
+        "Meta, Microsoft, Amazon and SpaceXAI appear in both the "
+        "platform and hyperscaler columns (Google the lab rents "
+        "from Google Cloud, Oracle and SpaceXAI alike); and "
+        "almost every ribbon, whatever platform it started from, "
+        "ends at TSMC or a memory fab — Intel Foundry is a "
+        "rounding error."
+    )
+    st.plotly_chart(multilayer_sankey(), width="stretch")
+    st.caption(MULTILAYER_NOTE)
+    st.caption(
+        "Why GW, not dollars, for this picture? SpaceXAI is the "
+        "only landlord with disclosed $/month contract rates — "
+        "Oracle, AWS, Azure and CoreWeave disclose GW, GPU counts, "
+        "RPO or contract totals, not monthly rent — so the "
+        "disclosed-rent Sankey below can only show SpaceXAI on "
+        "the right without inventing prices. GW of peak-planned "
+        "capacity is the common unit that lets every layer appear."
+    )
+
     st.subheader("The layers — who collects rent where", divider=True)
     st.dataframe(
         pd.DataFrame(LAYERS).rename(columns={
@@ -772,7 +801,7 @@ with tab_flow:
         "(second-source foundry option), not a participant."
     )
 
-    st.subheader("Disclosed compute rent — tenant → landlord",
+    st.subheader("Disclosed compute rent — tenant → landlord ($ only)",
                  divider=True)
     st.plotly_chart(rent_sankey(), width="stretch")
     by_landlord, _by_tenant = rent_totals()

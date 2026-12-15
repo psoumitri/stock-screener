@@ -117,8 +117,11 @@ below.
 - **AI Value Flow.** The fourth tab: how value flows across the
   layers — users/products → labs/models → landlords/data centres →
   chip design → foundry/packaging/HBM → power/land. Money flows
-  down, compute flows up. It shows the layer map (who collects rent
-  where), a Sankey of disclosed compute-rent flows ($bn/month,
+  down, compute flows up. It shows the whole stack in one
+  multi-layer Sankey (platform → hyperscaler/landlord → chip + HBM
+  providers → foundry/fab, GW peak-planned, modelled allocation of
+  Epoch totals), the layer map (who collects rent where), a Sankey
+  of disclosed compute-rent flows ($bn/month,
   tenant → landlord), who builds/rents for whom, AI IT power by
   owner (Epoch AI estimates), chip-design / foundry / HBM shares,
   bottlenecks (power, TSMC CoWoS, HBM), and not-yet-commenced

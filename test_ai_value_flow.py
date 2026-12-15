@@ -5,7 +5,9 @@ Streamlit run).
 """
 
 from ai_value_flow import (CAPACITY_GW, LAYERS, RENT_FLOWS,
-                           rent_sankey, rent_totals, validate)
+                           multilayer_flows, multilayer_sankey,
+                           multilayer_totals, rent_sankey,
+                           rent_totals, validate)
 
 
 def test_validate():
@@ -49,10 +51,47 @@ def test_sankey_shape():
     assert all(v > 0 for v in sankey.link.value)
 
 
+def test_multilayer_conservation():
+    totals = multilayer_totals()
+    assert len(totals) == 4
+    sums = [sum(t.values()) for t in totals]
+    # Every stage carries the same GW total: platform = hyperscaler
+    # = chip+HBM providers = foundry.
+    assert all(abs(s - sums[0]) < 1e-6 for s in sums), sums
+    assert abs(sums[0] - 31.7) < 0.05
+    # Landlord totals are the Epoch peak figures.
+    assert abs(totals[1]["Oracle (OCI)"] - 5.94) < 1e-9
+    assert abs(totals[1]["Meta (self-build)"] - 7.56) < 1e-9
+    # Chip + HBM layer: Nvidia largest, HBM triopoly next.
+    providers = totals[2]
+    assert max(providers, key=providers.get) == "Nvidia"
+    assert providers["SK hynix (HBM)"] > providers["Google TPU"]
+    # Foundry: TSMC largest, Intel Foundry a rounding error.
+    foundry = totals[3]
+    assert max(foundry, key=foundry.get) == "TSMC"
+    assert foundry["Intel Foundry"] < 0.1
+    for _stage, _src, _tgt, gw, basis in multilayer_flows():
+        assert gw > 0 and basis
+
+
+def test_multilayer_sankey_shape():
+    fig = multilayer_sankey()
+    sankey = fig.data[0]
+    labels = " ".join(sankey.node.label)
+    for name in ["OpenAI", "Anthropic", "Oracle (OCI)", "Nvidia",
+                 "SK hynix (HBM)", "TSMC", "Intel Foundry"]:
+        assert name in labels, name
+    assert len(sankey.link.value) == len(multilayer_flows())
+
+
 if __name__ == "__main__":
     test_validate()
     test_layers_top_to_bottom()
     test_rent_flows_are_disclosed_rates_only()
     test_capacity_now_not_above_peak()
     test_sankey_shape()
+    test_multilayer_conservation()
+    test_multilayer_sankey_shape()
     print("test_ai_value_flow: all tests passed")
+
+

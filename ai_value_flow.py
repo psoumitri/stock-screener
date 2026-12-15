@@ -166,8 +166,11 @@ CAPACITY_GW = [
     ("Google", 3.43, 6.23, "Landlord + tenant"),
     ("Meta", 2.90, 7.56, "Mostly self-build + buffer tenant"),
     ("Amazon", 1.87, 3.96, "Landlord (Anthropic + AWS)"),
-    ("SpaceXAI", 1.61, 2.14, "Landlord (Grok + renting out)"),
     ("Microsoft", 1.52, 4.17, "Landlord (OpenAI + Azure)"),
+    ("SpaceXAI (Epoch)", 1.61, 2.14, "Landlord (Grok + renting out)"),
+    ("Oracle", 0.90, 5.94, "Neutral landlord (OpenAI, Google, Meta)"),
+    ("CoreWeave (Epoch tracked)", 0.68, 1.70,
+     "Neocloud; company reports 1.7 GW active / 4.6 GW contracted"),
 ]
 
 # Pure renters: contracted/secured capacity, corrected (see notes).
@@ -327,5 +330,199 @@ def rent_sankey():
     fig.update_layout(
         title="Disclosed compute rent, $bn/month (tenant → landlord)",
         height=420, margin={"l": 10, "r": 10, "t": 50, "b": 10},
+    )
+    return fig
+
+
+# --- Multi-layer Sankey: platform -> landlord -> chip -> foundry --------
+# One picture of the whole stack. Flow unit: GW of peak-planned AI IT
+# power (Epoch AI owner totals, refreshed 15 Dec 2026), allocated
+# across tenants and chip mixes by a transparent model — because no
+# source discloses tenant-by-tenant GW or landlord chip mixes.
+# Landlord totals are Epoch peak figures; tenant splits and chip
+# mixes are estimates from the disclosed relationships above and
+# are labelled modelled wherever shown. Read the shape (who depends
+# on whom, and how completely everything funnels to TSMC), not the
+# second decimal.
+#
+# Why the rent Sankey above only has SpaceXAI on the right: SpaceXAI
+# is the only landlord with disclosed $/month contract rates.
+# Oracle, AWS, Azure and CoreWeave disclose GW, GPU counts, RPO or
+# contract totals — not monthly rent — so a $/month Sankey including
+# them would require inventing prices. GW is the common unit that
+# lets every layer appear in one picture.
+MULTILAYER_NOTE = (
+    "Modelled allocation of Epoch AI peak-planned IT power "
+    "(31.7 GW across these seven landlords, refreshed 15 Dec 2026). "
+    "Landlord totals are Epoch estimates; platform splits and chip "
+    "mixes are estimated from disclosed relationships (see "
+    "verification notes) — shape, not accounting. CoreWeave's Epoch "
+    "tracked peak (1.70 GW) is narrower than its company-reported "
+    "4.6 GW contracted power (Q3 2026), so neoclouds are "
+    "understated here. Foundry flow is leading-edge AI wafers: "
+    "TSMC's ~74% share of all foundry revenue understates its "
+    "share of this flow. The chip+HBM layer splits each "
+    "landlord's flow 55% chip design / 45% HBM by accelerator "
+    "bill-of-materials value (HBM ~45-52% of a Blackwell GPU's "
+    "BOM), with HBM split by Counterpoint Q3 2026 revenue share "
+    "(SK hynix 44 / Samsung 35 / Micron 21) and made in the "
+    "memory makers' own fabs. CoWoS packaging rent (mostly "
+    "TSMC) sits inside the foundry layer."
+)
+
+# (platform, landlord, GW peak-planned, basis)
+PLATFORM_TO_LANDLORD = [
+    ("Meta", "Meta (self-build)", 7.56, "Epoch peak; Prometheus + Hyperion"),
+    ("Meta", "Oracle (OCI)", 0.75, ">100k GPUs provided (Oracle Q2 call)"),
+    ("Meta", "CoreWeave / neoclouds", 0.34, "Buffer renting (modelled)"),
+    ("OpenAI", "Oracle (OCI)", 4.44, "Stargate: Abilene + 4.5 GW expansion"),
+    ("OpenAI", "Microsoft Azure", 2.92, "Fairwater WI + Atlanta (Epoch user data)"),
+    ("OpenAI", "CoreWeave / neoclouds", 0.85, "CoreWeave Denton/Helios etc. (Epoch)"),
+    ("Anthropic", "Amazon AWS", 2.97, "Up to 5 GW contracted; Rainier first"),
+    ("Anthropic", "Google Cloud", 2.50, "~5 GW Google/Broadcom incl. 3.5 via Broadcom"),
+    ("Anthropic", "SpaceXAI", 0.86, "Colossus 1 + 2 capacity; $3.1bn/mo at full delivery"),
+    ("Google", "Google Cloud", 3.73, "Self-build TPU campuses (Epoch peak, net of Anthropic)"),
+    ("Google", "Oracle (OCI)", 0.75, "GPU clusters rented; TPU clusters on OCI"),
+    ("Google", "SpaceXAI", 0.64, "~110k Nvidia GPUs, $920m/mo"),
+    ("Microsoft", "Microsoft Azure", 1.25, "Copilot/Azure own demand (modelled)"),
+    ("Microsoft", "CoreWeave / neoclouds", 0.51, "Buffer renting (modelled)"),
+    ("Amazon", "Amazon AWS", 0.99, "AWS customers/own (modelled)"),
+    ("Grok (SpaceXAI)", "SpaceXAI", 0.43, "Own models on Colossus (modelled)"),
+    ("Other tenants", "SpaceXAI", 0.21, "Unnamed $1.11bn/mo + Reflection AI"),
+]
+
+# Landlord peak totals implied above (Epoch AI, GW): Meta 7.56,
+# Google 6.23, Oracle 5.94, Azure 4.17, AWS 3.96, SpaceXAI 2.14,
+# CoreWeave 1.70. Chip mix per landlord, % of its GW (estimated):
+LANDLORD_CHIP_MIX = {
+    "Meta (self-build)": [("Nvidia", 60), ("Custom ASIC (Broadcom/Marvell)", 30),
+                          ("AMD", 9), ("Intel", 1)],
+    "Google Cloud": [("Google TPU", 70), ("Nvidia", 30)],
+    "Oracle (OCI)": [("Nvidia", 90), ("AMD", 5), ("Google TPU", 5)],
+    "Microsoft Azure": [("Nvidia", 75), ("Custom ASIC (Broadcom/Marvell)", 15),
+                        ("AMD", 10)],
+    "Amazon AWS": [("Amazon Trainium", 60), ("Nvidia", 35), ("AMD", 5)],
+    "SpaceXAI": [("Nvidia", 100)],
+    "CoreWeave / neoclouds": [("Nvidia", 100)],
+}
+
+CHIP_VALUE_SHARE = 0.55
+HBM_VALUE_SHARE = 0.45
+
+# Chip/HBM provider -> foundry/fab, % (estimated).
+# Gaudi was made at TSMC; Intel's own accelerators are the small
+# Intel Foundry slice. Samsung's AI role is mainly HBM + base dies,
+# hence the small wafer share here vs its 35% HBM share.
+CHIP_TO_FOUNDRY = {
+    "Nvidia": [("TSMC", 100)],
+    "Google TPU": [("TSMC", 100)],
+    "Amazon Trainium": [("TSMC", 100)],
+    "Custom ASIC (Broadcom/Marvell)": [("TSMC", 90), ("Samsung fab/foundry", 10)],
+    "AMD": [("TSMC", 95), ("Samsung fab/foundry", 5)],
+    "Intel": [("TSMC", 50), ("Intel Foundry", 50)],
+    # HBM is made in the memory makers' own fabs (base dies aside).
+    "SK hynix (HBM)": [("SK hynix fab", 100)],
+    "Samsung (HBM)": [("Samsung fab/foundry", 100)],
+    "Micron (HBM)": [("Micron fab", 100)],
+}
+
+_STAGE_X = [0.01, 0.36, 0.68, 0.99]
+_STAGE_NAMES = ["Platform / lab", "Hyperscaler / landlord",
+                "Chip + HBM providers", "Foundry / fab"]
+
+
+def multilayer_flows():
+    """All Sankey links as (stage, source, target, GW, basis)."""
+    links = []
+    landlord_gw = {}
+    for platform, landlord, gw, basis in PLATFORM_TO_LANDLORD:
+        links.append((0, platform, landlord, gw, basis))
+        landlord_gw[landlord] = landlord_gw.get(landlord, 0.0) + gw
+    chip_gw = {}
+    for landlord, total in landlord_gw.items():
+        # Split each landlord's flow between chip design (55%) and
+        # HBM (45%) by accelerator bill-of-materials value: HBM is
+        # ~45-52% of a Blackwell GPU's BOM (see verification
+        # notes). Without the split, chip and HBM providers would
+        # double-count the same GW.
+        for chip, pct in LANDLORD_CHIP_MIX[landlord]:
+            gw = total * pct / 100.0 * CHIP_VALUE_SHARE
+            links.append((1, landlord, chip, gw,
+                          f"{pct}% of {landlord} chip mix x "
+                          f"{CHIP_VALUE_SHARE:.0%} chip value share "
+                          "(modelled)"))
+            chip_gw[chip] = chip_gw.get(chip, 0.0) + gw
+        for provider, pct in HBM_SHARE:
+            name = f"{provider} (HBM)"
+            gw = total * pct / 100.0 * HBM_VALUE_SHARE
+            links.append((1, landlord, name, gw,
+                          f"HBM {HBM_VALUE_SHARE:.0%} of value x "
+                          f"{pct}% HBM share (Counterpoint Q3 2026)"))
+            chip_gw[name] = chip_gw.get(name, 0.0) + gw
+    for chip, total in chip_gw.items():
+        for foundry, pct in CHIP_TO_FOUNDRY[chip]:
+            links.append((2, chip, foundry, total * pct / 100.0,
+                          f"{pct}% of {chip} wafers (estimated)"))
+    return links
+
+
+def multilayer_totals():
+    """Node totals per stage, for labels and conservation tests."""
+    totals = [{}, {}, {}, {}]
+    for stage, source, target, gw, _basis in multilayer_flows():
+        # Outflow defines stages 0-2; inflow defines the foundry stage.
+        # (Counting both would double intermediate nodes.)
+        if stage == 0:
+            totals[0][source] = totals[0].get(source, 0.0) + gw
+        totals[stage + 1][target] = totals[stage + 1].get(target, 0.0) + gw
+    return totals
+
+
+def multilayer_sankey():
+    """Plotly Sankey: platform (left) -> landlord -> chip -> foundry."""
+    import plotly.graph_objects as go
+
+    links = multilayer_flows()
+    totals = multilayer_totals()
+    # Order nodes within each stage by size, largest first.
+    stages = [sorted(t, key=t.get, reverse=True) for t in totals]
+    labels, xs, ys, colours = [], [], [], []
+    stage_colours = ["#4C78A8", "#F58518", "#54A24B", "#B279A2"]
+    index = {}
+    for stage, names in enumerate(stages):
+        total = sum(totals[stage].values())
+        y = 0.02
+        for name in names:
+            index[(stage, name)] = len(labels)
+            labels.append(f"{name}<br>{totals[stage][name]:.1f} GW")
+            xs.append(_STAGE_X[stage])
+            # Centre each node on its share of the stage height.
+            share = totals[stage][name] / total
+            ys.append(min(0.98, y + share / 2))
+            y += share
+            colours.append(stage_colours[stage])
+    fig = go.Figure(go.Sankey(
+        arrangement="fixed",
+        node={"label": labels, "x": xs, "y": ys, "pad": 18,
+              "thickness": 16, "color": colours},
+        link={
+            "source": [index[(s, src)] for s, src, _t, _g, _b in links],
+            "target": [index[(s + 1, tgt)] for s, _src, tgt, _g, _b in links],
+            "value": [round(gw, 3) for _s, _src, _t, gw, _b in links],
+            "customdata": [basis for _s, _src, _t, _g, basis in links],
+            "hovertemplate": "%{source.label} → %{target.label}<br>"
+                             "%{value:.2f} GW peak-planned<br>"
+                             "%{customdata}<extra></extra>",
+        },
+    ))
+    fig.update_layout(
+        title="AI value flow — platform → hyperscaler → chip + HBM "
+              "providers → foundry (GW peak-planned, modelled)",
+        height=720, margin={"l": 10, "r": 10, "t": 60, "b": 10},
+        annotations=[
+            {"x": x, "y": 1.06, "xref": "paper", "yref": "paper",
+             "text": f"<b>{name}</b>", "showarrow": False}
+            for x, name in zip(_STAGE_X, _STAGE_NAMES)
+        ],
     )
     return fig
