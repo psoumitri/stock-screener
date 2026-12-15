@@ -800,17 +800,32 @@ text-shadow:0 1px 3px rgba(0,0,0,.75);}}
 </style>
 <script>
 (function(){
-try{
-  if(!document.getElementById('avf-wrap').className){
-  const bg=getComputedStyle(window.parent.document.body).backgroundColor;
-  const m=bg.match(/\d+(\.\d+)?/g);
-  if(m&&m.length>=3){
-    const lum=(0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255;
-    document.getElementById('avf-wrap').classList.add(
-      lum<0.5?'avf-dark':'avf-light');
-  }
-  }
-}catch(e){/* cross-origin or no parent: OS scheme applies */}
+function avfDetectTheme(){
+  // Streamlit's reported theme can be wrong on first load, and
+  // body background is often transparent (rgba(0,0,0,0) reads as
+  // black). Inspect the app container elements, require a real
+  // alpha, and re-check periodically so theme switches apply.
+  try{
+    const doc=window.parent.document;
+    const els=[doc.querySelector('[data-testid="stAppViewContainer"]'),
+               doc.querySelector('.stApp'), doc.body,
+               doc.documentElement];
+    for(const el of els){
+      if(!el) continue;
+      const m=getComputedStyle(el).backgroundColor
+        .match(/\d+(\.\d+)?/g);
+      if(!m||m.length<3) continue;
+      if(m.length>=4 && parseFloat(m[3])<0.5) continue;
+      const lum=(0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255;
+      const wrap=document.getElementById('avf-wrap');
+      wrap.classList.remove('avf-dark','avf-light');
+      wrap.classList.add(lum<0.5?'avf-dark':'avf-light');
+      return;
+    }
+  }catch(e){/* cross-origin: server/OS theme applies */}
+}
+avfDetectTheme();
+setInterval(avfDetectTheme,1000);
 const P=__PAYLOAD__;
 let avfMode='peak';
 const svg=document.getElementById('avf-svg');
