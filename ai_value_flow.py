@@ -673,11 +673,11 @@ font-size:13px;line-height:1.35;max-width:340px;z-index:50;"></div>
    larger; in dark mode ribbons are more saturated so white text
    keeps contrast over them. */
 #avf-svg text{fill:currentColor;font-size:14px;}
-#avf-wrap.avf-dark #avf-svg .link{fill-opacity:.72;}
+#avf-wrap.avf-dark #avf-svg .link{fill-opacity:.72;stroke:rgba(0,0,0,.45);}
 @media (prefers-color-scheme:dark){
-#avf-wrap:not(.avf-light) #avf-svg .link{fill-opacity:.72;}}
+#avf-wrap:not(.avf-light) #avf-svg .link{fill-opacity:.72;stroke:rgba(0,0,0,.45);}}
 #avf-svg .stage{font-weight:700;font-size:14.5px;}
-#avf-svg .link{stroke:rgba(255,255,255,.9);stroke-width:.8;cursor:pointer;
+#avf-svg .link{stroke:rgba(255,255,255,.35);stroke-width:.5;cursor:pointer;
 transition:opacity .15s;}
 #avf-svg .node{cursor:pointer;transition:opacity .15s;}
 #avf-svg .label{transition:opacity .15s;pointer-events:none;}
@@ -753,7 +753,7 @@ function draw(){
     const lt=el('text',{'class':'linklabel'+(l.value>=3.5?' big':''),
       x:lx, y:ly});
     lt.textContent=l.value.toFixed(l.value<0.1?2:1)+' GW';
-    svg.appendChild(lt); linkLabelEls.push(lt);
+    linkLabelEls.push(lt);  // appended later, above ribbons
   });
   nodes.forEach(n=>{
     const r=el('rect',{x:n.x,y:n.y0,width:nodeW,height:n.h,
@@ -764,6 +764,7 @@ function draw(){
       'text-anchor':n.stage===3?'end':'start'});
     t.textContent=n.label; svg.appendChild(t); labelEls.push(t);
   });
+  linkLabelEls.forEach(lt=>svg.appendChild(lt));
   // Divider between the chip-design section (top) and the HBM
   // section (below) within the chip+HBM column.
   const chipNodes=nodes.filter(n=>n.stage===2&&!n.name.includes('(HBM)'));
