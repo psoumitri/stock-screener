@@ -766,7 +766,7 @@ with tab_flow:
     )
     # Custom SVG Sankey: Plotly hover cannot trace a flow through
     # the layers; this one highlights the whole path on hover.
-    st.components.v1.html(multilayer_sankey_html(), height=900,
+    st.components.v1.html(multilayer_sankey_html(), height=1020,
                           scrolling=False)
     st.caption(MULTILAYER_NOTE)
     st.caption(

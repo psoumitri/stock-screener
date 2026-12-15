@@ -597,7 +597,7 @@ def multilayer_sankey():
     return fig
 
 
-def multilayer_sankey_html(height=840):
+def multilayer_sankey_html(height=960):
     """Interactive HTML/SVG version of the multi-layer Sankey.
 
     Plotly's Sankey hover only darkens the single link segment
@@ -653,11 +653,11 @@ def multilayer_sankey_html(height=840):
 
 
 _SANKEY_HTML = r"""
-<div id="avf-wrap" style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;">
+<div id="avf-wrap" style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:auto;">
 <div id="avf-title" style="font-weight:700;font-size:17px;margin:2px 0 8px;">
 AI value flow — platform → hyperscaler → chip + HBM providers → foundry
 <span style="font-weight:400;font-size:13px;opacity:.75;">(GW peak-planned, modelled — green = chip design, teal = HBM; hover to trace a path)</span></div>
-<svg id="avf-svg" width="100%" role="img" aria-label="Multi-layer Sankey diagram"></svg>
+<svg id="avf-svg" width="100%" style="min-width:980px;display:block;" role="img" aria-label="Multi-layer Sankey diagram"></svg>
 <div id="avf-tip" style="position:fixed;pointer-events:none;opacity:0;transition:opacity .12s;
 background:rgba(20,20,20,.92);color:#fff;padding:8px 10px;border-radius:8px;
 font-size:13px;line-height:1.35;max-width:340px;z-index:50;"></div>
@@ -665,9 +665,17 @@ font-size:13px;line-height:1.35;max-width:340px;z-index:50;"></div>
 <style>
 #avf-wrap{color:#14202e;}
 @media (prefers-color-scheme:dark){#avf-wrap{color:#f2f5f8;}}
-/* No halo/background behind labels: text colour contrasts with
-   both the page and the pale ribbons in each mode. */
-#avf-svg text{fill:currentColor;font-size:13.5px;}
+/* Streamlit theme can differ from the OS scheme; JS detects the
+   app background and sets .avf-dark/.avf-light, which win. */
+#avf-wrap.avf-dark{color:#f2f5f8;}
+#avf-wrap.avf-light{color:#14202e;}
+/* No halo/background behind labels: contrasting text, slightly
+   larger; in dark mode ribbons are more saturated so white text
+   keeps contrast over them. */
+#avf-svg text{fill:currentColor;font-size:14px;}
+#avf-wrap.avf-dark #avf-svg .link{fill-opacity:.72;}
+@media (prefers-color-scheme:dark){
+#avf-wrap:not(.avf-light) #avf-svg .link{fill-opacity:.72;}}
 #avf-svg .stage{font-weight:700;font-size:14.5px;}
 #avf-svg .link{stroke:rgba(255,255,255,.9);stroke-width:.8;cursor:pointer;
 transition:opacity .15s;}
@@ -686,6 +694,15 @@ pointer-events:none;transition:opacity .15s;text-anchor:middle;}
 </style>
 <script>
 (function(){
+try{
+  const bg=getComputedStyle(window.parent.document.body).backgroundColor;
+  const m=bg.match(/\d+(\.\d+)?/g);
+  if(m&&m.length>=3){
+    const lum=(0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255;
+    document.getElementById('avf-wrap').classList.add(
+      lum<0.5?'avf-dark':'avf-light');
+  }
+}catch(e){/* cross-origin or no parent: OS scheme applies */}
 const D=__PAYLOAD__;
 const svg=document.getElementById('avf-svg');
 const tip=document.getElementById('avf-tip');
