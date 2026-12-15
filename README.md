@@ -7,9 +7,11 @@ at sensible prices, instead of chasing momentum.
 Sibling of the [bond screener](https://sp-bond-screener.streamlit.app/)
 (same stack, same style). It is **not** part of the old sp-finance app.
 
-Four tabs: **Screener**, **Fallen angels**, **Event opportunities**
-and **Index rebalancing**. Event opportunities is a daily agent-run
-watchlist of innovation-recognition ideas — see "Event opportunities"
+Five tabs: **Screener**, **Fallen angels**, **Event opportunities**,
+**AI Value Flow** and **Index rebalancing**. Event opportunities is a
+daily agent-run watchlist of innovation-recognition ideas — see
+"Event opportunities" below. AI Value Flow is a dated, sourced map
+of who pays whom across the AI compute stack — see "AI Value Flow"
 below.
 
 ## What it does
@@ -112,6 +114,23 @@ below.
   prices, the latest report, and the framework. An evening tripwire
   check (21:30 GMT) catches anything that moved during the US day.
   Backtest: `reports/2026/events-backtest-2026-12-02.md`.
+- **AI Value Flow.** The fourth tab: how value flows across the
+  layers — users/products → labs/models → landlords/data centres →
+  chip design → foundry/packaging/HBM → power/land. Money flows
+  down, compute flows up. It shows the layer map (who collects rent
+  where), a Sankey of disclosed compute-rent flows ($bn/month,
+  tenant → landlord), who builds/rents for whom, AI IT power by
+  owner (Epoch AI estimates), chip-design / foundry / HBM shares,
+  bottlenecks (power, TSMC CoWoS, HBM), and not-yet-commenced
+  leases from the latest filings. It is a **dated snapshot**
+  (15 Dec 2026, in `ai_value_flow.py`), not a live feed: every
+  figure carries source, date and confidence, press-reported
+  figures are labelled and never summed into filed aggregates, and
+  analyst estimates carry their method. Source chat and
+  claim-by-claim verification:
+  `reports/2026/ai-value-flow-source-chat-2026-12-15.md` and
+  `reports/2026/ai-value-flow-verification-2026-12-15.md`. A map
+  for understanding the web, not a buy list.
 
 ## Data source — and its honest limits
 
@@ -162,6 +181,9 @@ below.
 - `data.py` — the data fetching (Wikipedia, Yahoo, TradingView)
 - `events.py` — the event-opportunities scanner: extended universe,
   tripwires, five-factor scoring, price-health rules, state file
+- `ai_value_flow.py` — AI Value Flow tab data: layers, disclosed
+  rent flows, relationships, capacity, chip/foundry/HBM shares,
+  leases; dated and sourced, with validation
 - `reports/` — daily event reports, sharded by year
   (`reports/2026/events-2026-12-03.md`), the rolling watchlist
   (`reports/events-state.json`), and the backtest
@@ -170,6 +192,8 @@ below.
   (`python test_fetch.py`)
 - `test_events.py` — tests for the scoring, price-health, tripwire
   and state logic (`python test_events.py`, no network needed)
+- `test_ai_value_flow.py` — tests for the AI Value Flow data and
+  Sankey (`python test_ai_value_flow.py`, no network needed)
 - `requirements.txt`, `README.md`, `.gitignore`
 - `Dockerfile`, `.dockerignore`, `DEPLOY.md` — Google Cloud Run
   deployment (see below)
