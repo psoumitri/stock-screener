@@ -346,6 +346,7 @@ def rent_sankey():
     fig.update_layout(
         title="Disclosed compute rent, $bn/month (tenant → landlord)",
         height=420, margin={"l": 10, "r": 10, "t": 50, "b": 10},
+        font={"size": 13, "color": "#111111"},
     )
     return fig
 
@@ -494,6 +495,35 @@ def multilayer_totals():
     return totals
 
 
+def _spread_centres(centres, min_gap=0.048, lo=0.015, hi=0.985):
+    """Push node centres apart to a minimum gap, keeping order.
+
+    Node heights are proportional to GW, so tiny nodes (Grok
+    0.4 GW, Intel 0.04 GW) sit a few pixels apart and their
+    two-line labels print over each other. Spreading centres
+    slightly distorts position vs thickness, but every label
+    stays legible — the right trade for this chart.
+    """
+    ys = list(centres)
+    for _ in range(50):
+        moved = False
+        for i in range(1, len(ys)):
+            if ys[i] - ys[i - 1] < min_gap:
+                shift = (min_gap - (ys[i] - ys[i - 1])) / 2
+                ys[i - 1] -= shift
+                ys[i] += shift
+                moved = True
+        if ys[0] < lo:
+            ys = [y + (lo - ys[0]) for y in ys]
+            moved = True
+        if ys[-1] > hi:
+            ys = [y - (ys[-1] - hi) for y in ys]
+            moved = True
+        if not moved:
+            break
+    return ys
+
+
 def multilayer_sankey():
     """Plotly Sankey: platform (left) -> landlord -> chip -> foundry."""
     import plotly.graph_objects as go
@@ -507,18 +537,24 @@ def multilayer_sankey():
     index = {}
     for stage, names in enumerate(stages):
         total = sum(totals[stage].values())
-        y = 0.02
+        centres, y = [], 0.02
         for name in names:
+            share = totals[stage][name] / total
+            centres.append(min(0.98, y + share / 2))
+            y += share
+        centres = _spread_centres(centres)
+        for name, centre in zip(names, centres):
             index[(stage, name)] = len(labels)
             gw = totals[stage][name]
-            # 0.04 GW must not round to a misleading "0.0 GW".
+            # 0.04 GW must not round to a misleading "0.0 GW";
+            # small nodes get a one-line label to save height.
             gw_text = f"{gw:.2f}" if gw < 0.1 else f"{gw:.1f}"
-            labels.append(f"{name}<br>{gw_text} GW")
+            if gw < 2:
+                labels.append(f"{name} {gw_text} GW")
+            else:
+                labels.append(f"{name}<br>{gw_text} GW")
             xs.append(_STAGE_X[stage])
-            # Centre each node on its share of the stage height.
-            share = totals[stage][name] / total
-            ys.append(min(0.98, y + share / 2))
-            y += share
+            ys.append(centre)
             colours.append(stage_colours[stage])
     fig = go.Figure(go.Sankey(
         arrangement="fixed",
@@ -540,7 +576,8 @@ def multilayer_sankey():
         title="AI value flow — platform → hyperscaler → chip + HBM "
               "providers → foundry (GW peak-planned, modelled)",
         height=840, margin={"l": 10, "r": 10, "t": 110, "b": 10},
-        font={"size": 12},
+        # Dark labels: white text on pale ribbons was hard to read.
+        font={"size": 13, "color": "#111111"},
         annotations=[
             {"x": x, "y": 1.035, "xref": "paper", "yref": "paper",
              "text": f"<b>{name}</b>", "showarrow": False}
