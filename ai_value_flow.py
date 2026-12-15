@@ -787,8 +787,7 @@ pointer-events:none;transition:opacity .15s;text-anchor:middle;}
 #avf-wrap.avf-dark #avf-svg .link{fill-opacity:.62;stroke:rgba(0,0,0,.5);}
 #avf-wrap.avf-dark #avf-svg.dim .link{opacity:.05;}
 #avf-wrap.avf-dark #avf-svg.dim .link.hot{opacity:1;fill-opacity:1;
-stroke:#ffffff;stroke-width:2;
-filter:drop-shadow(0 0 5px rgba(255,255,255,.55));}
+stroke:rgba(255,255,255,.85);stroke-width:1.2;}
 #avf-wrap.avf-dark #avf-svg.dim .node,
 #avf-wrap.avf-dark #avf-svg.dim .label{opacity:.38;}
 #avf-wrap.avf-dark #avf-svg .linklabel{fill:#ffffff;
@@ -797,8 +796,7 @@ text-shadow:0 1px 3px rgba(0,0,0,.75);}
 #avf-wrap:not(.avf-light) #avf-svg .link{fill-opacity:.62;stroke:rgba(0,0,0,.5);}
 #avf-wrap:not(.avf-light) #avf-svg.dim .link{opacity:.05;}
 #avf-wrap:not(.avf-light) #avf-svg.dim .link.hot{opacity:1;fill-opacity:1;
-stroke:#ffffff;stroke-width:2;
-filter:drop-shadow(0 0 5px rgba(255,255,255,.55));}
+stroke:rgba(255,255,255,.85);stroke-width:1.2;}
 #avf-wrap:not(.avf-light) #avf-svg.dim .node,
 #avf-wrap:not(.avf-light) #avf-svg.dim .label{opacity:.38;}
 #avf-wrap:not(.avf-light) #avf-svg .linklabel{fill:#ffffff;
