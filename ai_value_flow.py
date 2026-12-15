@@ -306,6 +306,19 @@ def validate():
     return True
 
 
+def _rgba(hex_colour, alpha):
+    """'#4C78A8', 0.45 -> 'rgba(76,120,168,0.45)' for Sankey links."""
+    h = hex_colour.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return f"rgba({r},{g},{b},{alpha})"
+
+
+# Stage colours, shared by both Sankeys: platform blue, landlord
+# orange, chip/HBM green, foundry purple. Links are tinted by their
+# source stage so each layer's flow reads as one colour band.
+STAGE_COLOURS = ["#4C78A8", "#F58518", "#54A24B", "#B279A2"]
+
+
 def rent_sankey():
     """Plotly Sankey of disclosed rent flows ($bn/month)."""
     import plotly.graph_objects as go
@@ -316,8 +329,11 @@ def rent_sankey():
     index = {name: i for i, name in enumerate(labels)}
     fig = go.Figure(go.Sankey(
         arrangement="snap",
-        node={"label": labels, "pad": 24, "thickness": 18},
+        node={"label": labels, "pad": 24, "thickness": 18,
+              "color": [STAGE_COLOURS[0]] * len(tenants)
+                       + [STAGE_COLOURS[1]] * len(landlords)},
         link={
+            "color": [_rgba(STAGE_COLOURS[0], 0.45)] * len(RENT_FLOWS),
             "source": [index[f["tenant"]] for f in RENT_FLOWS],
             "target": [index[f["landlord"]] for f in RENT_FLOWS],
             "value": [f["bn_per_month"] for f in RENT_FLOWS],
@@ -487,14 +503,17 @@ def multilayer_sankey():
     # Order nodes within each stage by size, largest first.
     stages = [sorted(t, key=t.get, reverse=True) for t in totals]
     labels, xs, ys, colours = [], [], [], []
-    stage_colours = ["#4C78A8", "#F58518", "#54A24B", "#B279A2"]
+    stage_colours = STAGE_COLOURS
     index = {}
     for stage, names in enumerate(stages):
         total = sum(totals[stage].values())
         y = 0.02
         for name in names:
             index[(stage, name)] = len(labels)
-            labels.append(f"{name}<br>{totals[stage][name]:.1f} GW")
+            gw = totals[stage][name]
+            # 0.04 GW must not round to a misleading "0.0 GW".
+            gw_text = f"{gw:.2f}" if gw < 0.1 else f"{gw:.1f}"
+            labels.append(f"{name}<br>{gw_text} GW")
             xs.append(_STAGE_X[stage])
             # Centre each node on its share of the stage height.
             share = totals[stage][name] / total
@@ -503,9 +522,11 @@ def multilayer_sankey():
             colours.append(stage_colours[stage])
     fig = go.Figure(go.Sankey(
         arrangement="fixed",
-        node={"label": labels, "x": xs, "y": ys, "pad": 18,
+        node={"label": labels, "x": xs, "y": ys, "pad": 26,
               "thickness": 16, "color": colours},
         link={
+            "color": [_rgba(stage_colours[s], 0.45)
+                      for s, _src, _t, _g, _b in links],
             "source": [index[(s, src)] for s, src, _t, _g, _b in links],
             "target": [index[(s + 1, tgt)] for s, _src, tgt, _g, _b in links],
             "value": [round(gw, 3) for _s, _src, _t, gw, _b in links],
@@ -518,9 +539,10 @@ def multilayer_sankey():
     fig.update_layout(
         title="AI value flow — platform → hyperscaler → chip + HBM "
               "providers → foundry (GW peak-planned, modelled)",
-        height=720, margin={"l": 10, "r": 10, "t": 60, "b": 10},
+        height=840, margin={"l": 10, "r": 10, "t": 110, "b": 10},
+        font={"size": 12},
         annotations=[
-            {"x": x, "y": 1.06, "xref": "paper", "yref": "paper",
+            {"x": x, "y": 1.035, "xref": "paper", "yref": "paper",
              "text": f"<b>{name}</b>", "showarrow": False}
             for x, name in zip(_STAGE_X, _STAGE_NAMES)
         ],
