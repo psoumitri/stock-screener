@@ -659,13 +659,7 @@ function draw(){
   svg.setAttribute('height',H);
   svg.innerHTML='';
   const colX=[8,W*0.345,W*0.675,W-18];
-  const top=46, plotH=H-top-8, nodeW=16;
-  // stage headers
-  D.stageNames.forEach((name,s)=>{
-    const t=el('text',{x:colX[s]+(s===3?nodeW:0),y:26,'class':'stage',
-      'text-anchor':s===3?'end':'start'});
-    t.textContent=name; svg.appendChild(t);
-  });
+  const top=78, plotH=H-top-8, nodeW=16;
   const nodes=D.nodes.map(n=>Object.assign({},n,{
     x:colX[n.stage], cy:top+n.cy*plotH,
     h:Math.max(3,n.share*plotH)}));
@@ -713,6 +707,12 @@ function draw(){
       x:n.stage===3?n.x-6:n.x+nodeW+6, y:n.cy+4.5,
       'text-anchor':n.stage===3?'end':'start'});
     t.textContent=n.label; svg.appendChild(t); labelEls.push(t);
+  });
+  // Stage headers last, so node bars/ribbons can never cover them.
+  D.stageNames.forEach((name,s)=>{
+    const t=el('text',{x:colX[s]+(s===3?nodeW:0),y:30,'class':'stage',
+      'text-anchor':s===3?'end':'start'});
+    t.textContent=name; svg.appendChild(t);
   });
   // adjacency for path tracing
   const out={}, into={};
