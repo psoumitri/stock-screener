@@ -356,7 +356,11 @@ MULTILAYER_NOTE = (
     "BOM), with HBM split by Counterpoint Q3 2026 revenue share "
     "(SK hynix 44 / Samsung 35 / Micron 21) and made in the "
     "memory makers' own fabs. CoWoS packaging rent (mostly "
-    "TSMC) sits inside the foundry layer."
+    "TSMC) sits inside the foundry layer. Intel Foundry's "
+    "external wins (Microsoft EMIB packaging; an unnamed first "
+    "18A-P wafer customer signed Nov 2026) carry no disclosed "
+    "volume, so they are not in these GW flows — the Intel "
+    "Foundry sliver shown is Intel's own chips."
 )
 
 # (platform, landlord, GW peak-planned, basis)
