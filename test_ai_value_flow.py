@@ -88,6 +88,16 @@ def test_multilayer_sankey_shape():
     assert any(c.startswith("rgba(76,120,168") for c in colours)
     assert any(c.startswith("rgba(245,133,24") for c in colours)
     assert any(c.startswith("rgba(84,162,75") for c in colours)
+    # Node centres within each column are spread so labels cannot
+    # print over each other (tiny nodes included).
+    from collections import defaultdict
+    by_x = defaultdict(list)
+    for x, y in zip(sankey.node.x, sankey.node.y):
+        by_x[x].append(y)
+    for column_ys in by_x.values():
+        ordered = sorted(column_ys)
+        gaps = [b - a for a, b in zip(ordered, ordered[1:])]
+        assert min(gaps) >= 0.045, gaps
 
 
 if __name__ == "__main__":
