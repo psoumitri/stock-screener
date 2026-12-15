@@ -406,12 +406,12 @@ CHIP_TO_FOUNDRY = {
     "Nvidia": [("TSMC", 100)],
     "Google TPU": [("TSMC", 100)],
     "Amazon Trainium": [("TSMC", 100)],
-    "Custom ASIC (Broadcom/Marvell)": [("TSMC", 90), ("Samsung fab/foundry", 10)],
-    "AMD": [("TSMC", 95), ("Samsung fab/foundry", 5)],
+    "Custom ASIC (Broadcom/Marvell)": [("TSMC", 90), ("Samsung Foundry", 10)],
+    "AMD": [("TSMC", 95), ("Samsung Foundry", 5)],
     "Intel": [("TSMC", 50), ("Intel Foundry", 50)],
     # HBM is made in the memory makers' own fabs (base dies aside).
     "SK hynix (HBM)": [("SK hynix fab", 100)],
-    "Samsung (HBM)": [("Samsung fab/foundry", 100)],
+    "Samsung (HBM)": [("Samsung Memory", 100)],
     "Micron (HBM)": [("Micron fab", 100)],
 }
 
@@ -502,12 +502,26 @@ def _stage_order(totals):
     providers the section below, each largest first."""
     stages = []
     for stage, t in enumerate(totals):
-        if stage == 2:
+        if stage in (2, 3):
             stages.append(sorted(
-                t, key=lambda n: ("(HBM)" in n, -t[n])))
+                t, key=lambda n: (_is_memory(stage, n), -t[n])))
         else:
             stages.append(sorted(t, key=t.get, reverse=True))
     return stages
+
+
+_MEMORY_FABS = {"SK hynix fab", "Samsung Memory", "Micron fab"}
+
+
+def _is_memory(stage, name):
+    """Lower-section nodes: HBM providers (stage 2) and memory
+    fabs (stage 3). Samsung appears in both sections of stage 3
+    as separate nodes — logic foundry above, memory below."""
+    if stage == 2:
+        return "(HBM)" in name
+    if stage == 3:
+        return name in _MEMORY_FABS
+    return False
 
 
 def _node_centres(stage, names, totals):
@@ -516,15 +530,15 @@ def _node_centres(stage, names, totals):
     bottom band — so the smallest chip node (Intel) cannot drift
     into the HBM section when labels are spread."""
     total = sum(totals[stage].values())
-    if stage != 2:
+    if stage not in (2, 3):
         centres, y = [], 0.02
         for name in names:
             share = totals[stage][name] / total
             centres.append(min(0.98, y + share / 2))
             y += share
         return _spread_centres(centres)
-    chips = [n for n in names if "(HBM)" not in n]
-    hbm = [n for n in names if "(HBM)" in n]
+    chips = [n for n in names if not _is_memory(stage, n)]
+    hbm = [n for n in names if _is_memory(stage, n)]
     centres = {}
     for group, lo, hi in ((chips, 0.02, 0.50), (hbm, 0.58, 0.98)):
         group_total = sum(totals[stage][n] for n in group)
@@ -564,7 +578,7 @@ def multilayer_sankey():
                 labels.append(f"{name}<br>{gw_text} GW")
             xs.append(_STAGE_X[stage])
             ys.append(centre)
-            colours.append(HBM_COLOUR if "(HBM)" in name
+            colours.append(HBM_COLOUR if _is_memory(stage, name)
                            else stage_colours[stage])
     fig = go.Figure(go.Sankey(
         arrangement="fixed",
@@ -630,7 +644,7 @@ def multilayer_sankey_html(height=960):
                 "id": len(nodes), "stage": stage, "name": name,
                 "label": f"{name} {gw_text} GW", "gw": gw,
                 "share": gw / total, "cy": centre,
-                "colour": (HBM_COLOUR if "(HBM)" in name
+                "colour": (HBM_COLOUR if _is_memory(stage, name)
                            else STAGE_COLOURS[stage]),
             })
     payload = {
@@ -746,7 +760,7 @@ function draw(){
     // Flow value at the ribbon midpoint: always shown for large
     // flows, revealed for the rest when its path is highlighted,
     // so from -> to values are readable without hovering each one.
-    const frac=[0.34,0.5,0.66][l.s.stage];
+    const frac=[0.34,0.5,0.5][l.s.stage];
     const lx=x0+(x1-x0)*frac;
     const ease=frac*frac*(3-2*frac);
     const ly=((l.sy0+l.sy1)/2)*(1-ease)+((l.ty0+l.ty1)/2)*ease+4;
@@ -767,18 +781,23 @@ function draw(){
   linkLabelEls.forEach(lt=>svg.appendChild(lt));
   // Divider between the chip-design section (top) and the HBM
   // section (below) within the chip+HBM column.
-  const chipNodes=nodes.filter(n=>n.stage===2&&!n.name.includes('(HBM)'));
-  const hbmNodes=nodes.filter(n=>n.stage===2&&n.name.includes('(HBM)'));
-  if(chipNodes.length&&hbmNodes.length){
-    const yDiv=(Math.max(...chipNodes.map(n=>n.y1))+
-                Math.min(...hbmNodes.map(n=>n.y0)))/2;
-    svg.appendChild(el('line',{x1:colX[2]-26,x2:colX[2]+170,
-      y1:yDiv,y2:yDiv,stroke:'rgba(120,120,120,.55)',
-      'stroke-width':1,'stroke-dasharray':'5 4'}));
-    const dl=el('text',{x:colX[2]-30,y:yDiv+4,'text-anchor':'end',
+  const MEMFAB=['SK hynix fab','Samsung Memory','Micron fab'];
+  [[2,n=>n.name.includes('(HBM)'),'HBM ↓'],
+   [3,n=>MEMFAB.includes(n.name),'memory ↓']].forEach(([st,isMem,txt])=>{
+    const upper=nodes.filter(n=>n.stage===st&&!isMem(n));
+    const lower=nodes.filter(n=>n.stage===st&&isMem(n));
+    if(!upper.length||!lower.length)return;
+    const yDiv=(Math.max(...upper.map(n=>n.y1))+
+                Math.min(...lower.map(n=>n.y0)))/2;
+    const x1=st===3?colX[3]-190:colX[2]-26;
+    const x2=st===3?colX[3]+16:colX[2]+170;
+    svg.appendChild(el('line',{x1:x1,x2:x2,y1:yDiv,y2:yDiv,
+      stroke:'rgba(120,120,120,.55)','stroke-width':1,
+      'stroke-dasharray':'5 4'}));
+    const dl=el('text',{x:x1-4,y:yDiv+4,'text-anchor':'end',
       'font-size':'11px',opacity:.75});
-    dl.textContent='HBM ↓'; svg.appendChild(dl);
-  }
+    dl.textContent=txt; svg.appendChild(dl);
+  });
   // Stage headers last, so node bars/ribbons can never cover them.
   D.stageNames.forEach((name,s)=>{
     const t=el('text',{x:colX[s]+(s===3?nodeW:0),y:30,'class':'stage',
