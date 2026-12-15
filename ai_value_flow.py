@@ -554,3 +554,202 @@ def multilayer_sankey():
         ],
     )
     return fig
+
+
+def multilayer_sankey_html(height=840):
+    """Interactive HTML/SVG version of the multi-layer Sankey.
+
+    Plotly's Sankey hover only darkens the single link segment
+    under the cursor — it cannot trace a flow through the layers,
+    and labels sit on pale ribbons. This self-contained SVG (no
+    CDN, no dependencies) does the job properly:
+    - hovering any ribbon or node highlights its whole path
+      (everything upstream and downstream of it) at full opacity
+      with a bright white edge, and dims the rest;
+    - labels are dark, larger, and haloed;
+    - a tooltip shows GW and the basis for each flow.
+    Layout reuses the same spread node centres as the Plotly
+    version so tiny-node labels cannot collide.
+    """
+    import json as _json
+
+    links = multilayer_flows()
+    totals = multilayer_totals()
+    stages = [sorted(t, key=t.get, reverse=True) for t in totals]
+    nodes = []
+    index = {}
+    for stage, names in enumerate(stages):
+        total = sum(totals[stage].values())
+        centres, y = [], 0.02
+        for name in names:
+            share = totals[stage][name] / total
+            centres.append(min(0.98, y + share / 2))
+            y += share
+        centres = _spread_centres(centres)
+        for name, centre in zip(names, centres):
+            gw = totals[stage][name]
+            gw_text = f"{gw:.2f}" if gw < 0.1 else f"{gw:.1f}"
+            index[(stage, name)] = len(nodes)
+            nodes.append({
+                "id": len(nodes), "stage": stage, "name": name,
+                "label": f"{name} {gw_text} GW", "gw": gw,
+                "share": gw / total, "cy": centre,
+                "colour": STAGE_COLOURS[stage],
+            })
+    payload = {
+        "nodes": nodes,
+        "links": [{
+            "source": index[(s, src)], "target": index[(s + 1, tgt)],
+            "value": round(gw, 3), "basis": basis,
+            "colour": STAGE_COLOURS[s],
+        } for s, src, tgt, gw, basis in links],
+        "stageNames": _STAGE_NAMES,
+        "height": height,
+    }
+    return _SANKEY_HTML.replace("__PAYLOAD__", _json.dumps(payload))
+
+
+_SANKEY_HTML = r"""
+<div id="avf-wrap" style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;">
+<div id="avf-title" style="font-weight:700;font-size:17px;margin:2px 0 8px;">
+AI value flow — platform → hyperscaler → chip + HBM providers → foundry
+<span style="font-weight:400;font-size:13px;opacity:.75;">(GW peak-planned, modelled — hover a ribbon or node to trace its path)</span></div>
+<svg id="avf-svg" width="100%" role="img" aria-label="Multi-layer Sankey diagram"></svg>
+<div id="avf-tip" style="position:fixed;pointer-events:none;opacity:0;transition:opacity .12s;
+background:rgba(20,20,20,.92);color:#fff;padding:8px 10px;border-radius:8px;
+font-size:13px;line-height:1.35;max-width:340px;z-index:50;"></div>
+</div>
+<style>
+#avf-wrap{color:#111;}
+@media (prefers-color-scheme:dark){#avf-wrap{color:#eee;}}
+#avf-svg text{fill:currentColor;font-size:13.5px;paint-order:stroke;
+stroke:rgba(255,255,255,.85);stroke-width:3px;stroke-linejoin:round;}
+@media (prefers-color-scheme:dark){
+#avf-svg text{stroke:rgba(0,0,0,.85);}}
+#avf-svg .stage{font-weight:700;font-size:14.5px;}
+#avf-svg .link{stroke:rgba(255,255,255,.9);stroke-width:.8;cursor:pointer;
+transition:opacity .15s;}
+#avf-svg .node{cursor:pointer;transition:opacity .15s;}
+#avf-svg .label{transition:opacity .15s;pointer-events:none;}
+#avf-svg.dim .link{opacity:.06;}
+#avf-svg.dim .node,#avf-svg.dim .label{opacity:.22;}
+#avf-svg.dim .link.hot{opacity:.96;stroke:#fff;stroke-width:1.6;}
+#avf-svg.dim .node.hot,#avf-svg.dim .label.hot{opacity:1;}
+#avf-svg.dim .label.hot{font-weight:700;}
+#avf-svg .linklabel{font-size:12px;font-weight:700;opacity:0;
+pointer-events:none;transition:opacity .15s;text-anchor:middle;}
+#avf-svg .linklabel.big{opacity:.92;}
+#avf-svg.dim .linklabel{opacity:0;}
+#avf-svg.dim .linklabel.hot{opacity:1;}
+</style>
+<script>
+(function(){
+const D=__PAYLOAD__;
+const svg=document.getElementById('avf-svg');
+const tip=document.getElementById('avf-tip');
+const NS='http://www.w3.org/2000/svg';
+function el(name,attrs){const e=document.createElementNS(NS,name);
+for(const k in attrs)e.setAttribute(k,attrs[k]);return e;}
+function draw(){
+  const W=svg.clientWidth||1100, H=D.height;
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  svg.setAttribute('height',H);
+  svg.innerHTML='';
+  const colX=[8,W*0.345,W*0.675,W-18];
+  const top=34, plotH=H-top-8, nodeW=16;
+  // stage headers
+  D.stageNames.forEach((name,s)=>{
+    const t=el('text',{x:colX[s]+(s===3?nodeW:0),y:20,'class':'stage',
+      'text-anchor':s===3?'end':'start'});
+    t.textContent=name; svg.appendChild(t);
+  });
+  const nodes=D.nodes.map(n=>Object.assign({},n,{
+    x:colX[n.stage], cy:top+n.cy*plotH,
+    h:Math.max(3,n.share*plotH)}));
+  nodes.forEach(n=>{n.y0=n.cy-n.h/2; n.y1=n.cy+n.h/2;
+    n.outY=n.y0; n.inY=n.y0;});
+  // stack link endpoints within each node, ordered by the other end
+  const links=D.links.map((l,i)=>Object.assign({},l,{id:i,
+    s:nodes[l.source], t:nodes[l.target]}));
+  const bySource={}, byTarget={};
+  links.forEach(l=>{(bySource[l.source]=bySource[l.source]||[]).push(l);
+    (byTarget[l.target]=byTarget[l.target]||[]).push(l);});
+  Object.values(bySource).forEach(group=>{
+    group.sort((a,b)=>a.t.cy-b.t.cy);
+    group.forEach(l=>{const h=Math.max(1.2,l.value/l.s.gw*l.s.h);
+      l.sy0=l.s.outY; l.sy1=l.s.outY+h; l.s.outY+=h;});});
+  Object.values(byTarget).forEach(group=>{
+    group.sort((a,b)=>a.s.cy-b.s.cy);
+    group.forEach(l=>{const h=Math.max(1.2,l.value/l.t.gw*l.t.h);
+      l.ty0=l.t.inY; l.ty1=l.t.inY+h; l.t.inY+=h;});});
+  const linkEls=[], nodeEls=[], labelEls=[], linkLabelEls=[];
+  links.forEach(l=>{
+    const x0=l.s.x+nodeW, x1=l.t.x, mx=(x0+x1)/2;
+    const d=`M${x0},${l.sy0} C${mx},${l.sy0} ${mx},${l.ty0} ${x1},${l.ty0}`+
+            ` L${x1},${l.ty1} C${mx},${l.ty1} ${mx},${l.sy1} ${x0},${l.sy1} Z`;
+    const p=el('path',{d:d,fill:l.colour,'fill-opacity':.48,'class':'link'});
+    p.dataset.id=l.id;
+    svg.appendChild(p); linkEls.push(p);
+    // Flow value at the ribbon midpoint: always shown for large
+    // flows, revealed for the rest when its path is highlighted,
+    // so from -> to values are readable without hovering each one.
+    const lt=el('text',{'class':'linklabel'+(l.value>=2.5?' big':''),
+      x:mx, y:(l.sy0+l.sy1+l.ty0+l.ty1)/4+4});
+    lt.textContent=l.value.toFixed(l.value<0.1?2:1)+' GW';
+    svg.appendChild(lt); linkLabelEls.push(lt);
+  });
+  nodes.forEach(n=>{
+    const r=el('rect',{x:n.x,y:n.y0,width:nodeW,height:n.h,
+      fill:n.colour,'class':'node',rx:2});
+    r.dataset.id=n.id; svg.appendChild(r); nodeEls.push(r);
+    const t=el('text',{'class':'label',
+      x:n.stage===3?n.x-6:n.x+nodeW+6, y:n.cy+4.5,
+      'text-anchor':n.stage===3?'end':'start'});
+    t.textContent=n.label; svg.appendChild(t); labelEls.push(t);
+  });
+  // adjacency for path tracing
+  const out={}, into={};
+  links.forEach(l=>{(out[l.source]=out[l.source]||[]).push(l);
+    (into[l.target]=into[l.target]||[]).push(l);});
+  function trace(nodeIds){
+    const hotLinks=new Set(), hotNodes=new Set(nodeIds);
+    const walk=(id,dir)=>{const next=dir==='down'?out[id]:into[id];
+      (next||[]).forEach(l=>{if(hotLinks.has(l.id))return;
+        hotLinks.add(l.id);
+        const other=dir==='down'?l.target:l.source;
+        hotNodes.add(other); walk(other,dir);});};
+    nodeIds.forEach(id=>{walk(id,'down'); walk(id,'up');});
+    return {hotLinks,hotNodes};
+  }
+  function highlight(nodeIds){
+    const {hotLinks,hotNodes}=trace(nodeIds);
+    svg.classList.add('dim');
+    linkEls.forEach((p,i)=>p.classList.toggle('hot',hotLinks.has(i)));
+    linkLabelEls.forEach((p,i)=>p.classList.toggle('hot',hotLinks.has(i)));
+    nodeEls.forEach((r,i)=>r.classList.toggle('hot',hotNodes.has(i)));
+    labelEls.forEach((t,i)=>t.classList.toggle('hot',hotNodes.has(i)));
+  }
+  function clear(){svg.classList.remove('dim');
+    svg.querySelectorAll('.hot').forEach(e=>e.classList.remove('hot'));
+    tip.style.opacity=0;}
+  function showTip(html,ev){tip.innerHTML=html; tip.style.opacity=1;
+    tip.style.left=Math.min(ev.clientX+14,innerWidth-360)+'px';
+    tip.style.top=(ev.clientY+14)+'px';}
+  linkEls.forEach((p,i)=>{const l=links[i];
+    p.addEventListener('mouseenter',ev=>{highlight([l.source,l.target]);
+      showTip('<b>'+l.s.name+' → '+l.t.name+'</b><br>'+
+        l.value.toFixed(2)+' GW peak-planned<br>'+l.basis,ev);});
+    p.addEventListener('mousemove',ev=>showTip(tip.innerHTML,ev));
+    p.addEventListener('mouseleave',clear);});
+  nodeEls.forEach((r,i)=>{const n=nodes[i];
+    r.addEventListener('mouseenter',ev=>{highlight([n.id]);
+      showTip('<b>'+n.label+'</b><br>'+D.stageNames[n.stage],ev);});
+    r.addEventListener('mousemove',ev=>showTip(tip.innerHTML,ev));
+    r.addEventListener('mouseleave',clear);});
+}
+draw();
+let timer; addEventListener('resize',()=>{clearTimeout(timer);
+  timer=setTimeout(draw,150);});
+})();
+</script>
+"""

@@ -40,7 +40,7 @@ from ai_value_flow import (AI_CHIP_SHARE, AI_CHIP_SHARE_NOTE, AS_OF,
                            KEY_NUMBERS, LAYERS, LEASES_NOT_COMMENCED,
                            LEASES_NOTE, RELATIONSHIPS,
                            MULTILAYER_NOTE, RENTER_CAPACITY,
-                           multilayer_sankey)
+                           multilayer_sankey_html)
 from events import latest_report_path, list_reports, load_state
 
 ALL_SECTORS = "All sectors"
@@ -764,7 +764,10 @@ with tab_flow:
         "ends at TSMC or a memory fab — Intel Foundry is a "
         "rounding error."
     )
-    st.plotly_chart(multilayer_sankey(), width="stretch")
+    # Custom SVG Sankey: Plotly hover cannot trace a flow through
+    # the layers; this one highlights the whole path on hover.
+    st.components.v1.html(multilayer_sankey_html(), height=900,
+                          scrolling=False)
     st.caption(MULTILAYER_NOTE)
     st.caption(
         "Why GW, not dollars, for this picture? SpaceXAI is the "

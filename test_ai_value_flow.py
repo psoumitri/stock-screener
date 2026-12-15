@@ -90,6 +90,19 @@ def test_multilayer_sankey_shape():
         assert min(gaps) >= 0.045, gaps
 
 
+def test_multilayer_sankey_html():
+    from ai_value_flow import multilayer_sankey_html
+    html = multilayer_sankey_html()
+    # Data embedded, hover path-tracing present, no external deps.
+    for name in ["OpenAI", "Anthropic", "Oracle (OCI)", "Nvidia",
+                 "SK hynix (HBM)", "TSMC", "Intel Foundry"]:
+        assert name in html, name
+    assert "trace(" in html and "hot" in html
+    # No external dependencies (the SVG namespace URI is not one).
+    assert "src=" not in html and "cdn" not in html.lower()
+    assert "__PAYLOAD__" not in html
+
+
 if __name__ == "__main__":
     test_validate()
     test_layers_top_to_bottom()
@@ -97,6 +110,7 @@ if __name__ == "__main__":
     test_capacity_now_not_above_peak()
     test_multilayer_conservation()
     test_multilayer_sankey_shape()
+    test_multilayer_sankey_html()
     print("test_ai_value_flow: all tests passed")
 
 
