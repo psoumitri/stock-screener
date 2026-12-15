@@ -496,6 +496,20 @@ def _spread_centres(centres, min_gap=0.048, lo=0.015, hi=0.985):
     return ys
 
 
+def _stage_order(totals):
+    """Node order per stage, largest first — except the chip+HBM
+    column, where chip designers form the top section and HBM
+    providers the section below, each largest first."""
+    stages = []
+    for stage, t in enumerate(totals):
+        if stage == 2:
+            stages.append(sorted(
+                t, key=lambda n: ("(HBM)" in n, -t[n])))
+        else:
+            stages.append(sorted(t, key=t.get, reverse=True))
+    return stages
+
+
 def multilayer_sankey():
     """Plotly Sankey: platform (left) -> landlord -> chip -> foundry."""
     import plotly.graph_objects as go
@@ -503,7 +517,7 @@ def multilayer_sankey():
     links = multilayer_flows()
     totals = multilayer_totals()
     # Order nodes within each stage by size, largest first.
-    stages = [sorted(t, key=t.get, reverse=True) for t in totals]
+    stages = _stage_order(totals)
     labels, xs, ys, colours = [], [], [], []
     stage_colours = STAGE_COLOURS
     index = {}
@@ -579,7 +593,7 @@ def multilayer_sankey_html(height=840):
 
     links = multilayer_flows()
     totals = multilayer_totals()
-    stages = [sorted(t, key=t.get, reverse=True) for t in totals]
+    stages = _stage_order(totals)
     nodes = []
     index = {}
     for stage, names in enumerate(stages):
@@ -716,6 +730,20 @@ function draw(){
       'text-anchor':n.stage===3?'end':'start'});
     t.textContent=n.label; svg.appendChild(t); labelEls.push(t);
   });
+  // Divider between the chip-design section (top) and the HBM
+  // section (below) within the chip+HBM column.
+  const chipNodes=nodes.filter(n=>n.stage===2&&!n.name.includes('(HBM)'));
+  const hbmNodes=nodes.filter(n=>n.stage===2&&n.name.includes('(HBM)'));
+  if(chipNodes.length&&hbmNodes.length){
+    const yDiv=(Math.max(...chipNodes.map(n=>n.y1))+
+                Math.min(...hbmNodes.map(n=>n.y0)))/2;
+    svg.appendChild(el('line',{x1:colX[2]-26,x2:colX[2]+170,
+      y1:yDiv,y2:yDiv,stroke:'rgba(120,120,120,.55)',
+      'stroke-width':1,'stroke-dasharray':'5 4'}));
+    const dl=el('text',{x:colX[2]-30,y:yDiv+4,'text-anchor':'end',
+      'font-size':'11px',opacity:.75});
+    dl.textContent='HBM ↓'; svg.appendChild(dl);
+  }
   // Stage headers last, so node bars/ribbons can never cover them.
   D.stageNames.forEach((name,s)=>{
     const t=el('text',{x:colX[s]+(s===3?nodeW:0),y:30,'class':'stage',
