@@ -174,13 +174,25 @@ below.
   fundamentals — so it is not used. SEC EDGAR companyfacts (free, no
   key) is raw XBRL with no prices; noted as a possible later
   enrichment, not built on now.
-- Data is cached for 1 hour (universe 1 day); use **Refresh data** to
-  re-scan.
+- **Persisted daily snapshot.** Streamlit Cloud containers are
+  ephemeral and Yahoo rate-limits their shared IPs, so a cold fetch
+  on every redeploy/restart kept failing (401/429) and dropping the
+  app to the TradingView fallback. Now a GitHub Action
+  (`.github/workflows/refresh-snapshot.yml`, weekdays 21:30 UTC
+  after the US close) fetches once and force-pushes
+  `snapshot.csv` + `snapshot_meta.json` to the orphan
+  `data-snapshot` branch; the app serves that by default (seed copy
+  bundled in `data/`), so merges and restarts never touch Yahoo.
+  **Refresh data** in the UI still forces a live fetch. No external
+  database — 503 rows once a day is a file, not a service.
 
 ## Files
 
 - `app.py` — the Streamlit app (UI, presets, filters, charts, tabs)
 - `data.py` — the data fetching (Wikipedia, Yahoo, TradingView)
+  and the persisted snapshot (`load_snapshot` / `save_snapshot`)
+- `scripts/refresh_snapshot.py` + `.github/workflows/` — the daily
+  snapshot refresh that publishes to the `data-snapshot` branch
 - `events.py` — the event-opportunities scanner: extended universe,
   tripwires, five-factor scoring, price-health rules, state file
 - `ai_value_flow.py` — AI Value Flow tab data: layers, disclosed

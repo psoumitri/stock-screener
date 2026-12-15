@@ -31,9 +31,9 @@ import plotly.express as px
 import streamlit as st
 
 from data import (SP500_ADD_MCAP_MIN, addition_watchlist, degree_scores,
-                   fetch_tv_candidates, fetch_tv_enrichment, fetch_tv_full,
-                   fetch_universe, fetch_yahoo, next_sp500_share_update,
-                   removal_scores)
+                   fetch_tv_candidates, load_live_table,
+                   load_snapshot,
+                   next_sp500_share_update, removal_scores)
 from ai_value_flow import (AI_CHIP_SHARE, AI_CHIP_SHARE_NOTE, AS_OF,
                            BOTTLENECKS, CAPACITY_GW, CORRECTIONS,
                            FOUNDRY_NOTE, FOUNDRY_SHARE, HBM_SHARE,
@@ -86,52 +86,40 @@ st.caption(
     "one Yahoo scan, no logins, no API keys."
 )
 
-if st.button("Refresh data"):
+if st.button("Refresh data (live Yahoo fetch)"):
+    st.session_state["live_fetch"] = True
     st.cache_data.clear()
 
-try:
-    with st.spinner("Fetching the S&P 500 list and Yahoo prices…"):
-        universe = fetch_universe()
-        yahoo = fetch_yahoo(universe["ticker"].tolist())
-        fetched_at = datetime.datetime.now(datetime.timezone.utc)
-    source = "yahoo"
-except Exception as exc:  # noqa: BLE001 — fall back to TradingView
-    yahoo = None
-    yahoo_error = exc
-
-if yahoo is not None:
+# Default: serve the persisted snapshot (refreshed daily by GitHub
+# Actions onto the data-snapshot branch). Redeploys and restarts
+# then never touch Yahoo, whose rate limits on Streamlit Cloud's
+# shared IPs used to drop the app to the TradingView fallback.
+# Refresh above forces a live fetch; a missing snapshot falls
+# through to one automatically.
+result = None
+if not st.session_state.get("live_fetch"):
     try:
-        with st.spinner("Adding cash-flow and quality data…"):
-            tv = fetch_tv_enrichment()
-        enriched = True
-    except Exception as exc:  # noqa: BLE001 — degrade, don't die
-        tv = None
-        enriched = False
-        enrich_error = exc
-    df = universe.merge(yahoo, on="ticker", how="left", suffixes=("", "_yahoo"))
-    if enriched:
-        df = df.merge(tv, on="ticker", how="left")
-        df["fcf_yield"] = df["fcf"] / df["market_cap"] * 100
-else:
-    # Yahoo refused the connection (it 401s from some shared cloud IPs).
-    # One TradingView scan can supply the whole table instead — the only
-    # casualty is the 52-week change column.
+        result = load_snapshot()
+    except Exception:  # noqa: BLE001 — no snapshot yet: go live
+        result = None
+if result is None:
     try:
-        with st.spinner("Yahoo refused the connection — "
-                         "loading the table from TradingView instead…"):
-            tv_full = fetch_tv_full()
-        source = "tradingview"
-        enriched = True
-        df = universe.merge(tv_full, on="ticker", how="left")
-        df["fcf_yield"] = df["fcf"] / df["market_cap"] * 100
-        fetched_at = datetime.datetime.now(datetime.timezone.utc)
-    except Exception as exc:  # noqa: BLE001 — both sources down: stop
+        with st.spinner("Fetching the S&P 500 list and Yahoo prices…"):
+            result = load_live_table()
+    except Exception as exc:  # noqa: BLE001 — both sources down
         st.error(
-            "Could not fetch data from Yahoo Finance "
-            f"({yahoo_error}) or TradingView ({exc}). "
+            "Could not load a data snapshot, and live fetches from "
+            f"Yahoo Finance / TradingView failed ({exc}). "
             "Please try Refresh in a minute."
         )
         st.stop()
+df = result["df"]
+source = result["source"]
+enriched = result["enriched"]
+fetched_at = result["fetched_at"]
+yahoo_error = result["yahoo_error"]
+enrich_error = result["enrich_error"]
+from_snapshot = result.get("snapshot", False)
 
 df["vs_52w_high"] = (df["price"] / df["high_52w"] - 1) * 100
 df["market_cap_bn"] = df["market_cap"] / 1e9
@@ -151,7 +139,8 @@ if enriched:
 
 if source == "yahoo":
     st.caption(
-        f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC · "
+        f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC"
+        f"{' (daily snapshot)' if from_snapshot else ''} · "
         f"{len(df)} stocks · Primary source: Yahoo Finance (one batched quote "
         f"call). {'Enriched with TradingView (ROE, debt, price/FCF, margins, '
         f'6m return).' if enriched else 'TradingView enrichment failed to load '
@@ -159,13 +148,18 @@ if source == "yahoo":
     )
 else:
     st.warning(
-        "Yahoo Finance refused the connection from this server "
-        f"({yahoo_error}), so this table is TradingView data. Forward P/E "
+        ("Yahoo Finance refused the connection from this server "
+         f"({yahoo_error}), so this table is TradingView data. "
+         if yahoo_error else
+         "This snapshot was captured from TradingView (Yahoo was "
+         "unavailable at capture time). ")
+        + "Forward P/E "
         "is price ÷ next-fiscal-year forecast EPS, and the 52-week change "
         "column is unavailable."
     )
     st.caption(
-        f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC · "
+        f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC"
+        f"{' (daily snapshot)' if from_snapshot else ''} · "
         f"{len(df)} stocks · Source: TradingView (Yahoo fallback)."
     )
 if source == "yahoo" and not enriched:
@@ -665,11 +659,9 @@ with tab_events:
     state = load_state()
     names = state.get("names", {})
     if names:
-        try:
-            live = fetch_yahoo(list(names))
-            prices = dict(zip(live["ticker"], live["price"]))
-        except Exception:  # noqa: BLE001 — fall back to stored prices
-            prices = {}
+        # Prices from the main table (snapshot by default) — no
+        # extra Yahoo call just for this tab.
+        prices = dict(zip(df["ticker"], df["price"]))
         rows = []
         for ticker, entry in names.items():
             now = prices.get(ticker, entry.get("last_price"))
