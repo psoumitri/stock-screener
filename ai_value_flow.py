@@ -750,40 +750,49 @@ background:rgba(20,20,20,.92);color:#fff;padding:8px 10px;border-radius:8px;
 font-size:13px;line-height:1.35;max-width:340px;z-index:50;"></div>
 </div>
 <style>
-#avf-wrap{color:#14202e;}
+/* The component iframe background does not follow Streamlit's
+   theme, so the chart carries its own panel background. */
+#avf-wrap{--avf-bg:#ffffff;--avf-text:#14202e;
+background:var(--avf-bg);color:var(--avf-text);
+padding:14px 16px;border-radius:12px;box-sizing:border-box;}
+@media (prefers-color-scheme:dark){
+#avf-wrap{--avf-bg:#0e1117;--avf-text:#f2f5f8;}}
+#avf-wrap.avf-dark{--avf-bg:#0e1117;--avf-text:#f2f5f8;}
+#avf-wrap.avf-light{--avf-bg:#ffffff;--avf-text:#14202e;}
 .avf-btn{font:inherit;font-size:13px;padding:4px 12px;margin-right:6px;
 border-radius:999px;border:1px solid rgba(128,128,128,.6);
 background:transparent;color:inherit;cursor:pointer;}
 .avf-btn.avf-on{background:#4C78A8;color:#fff;border-color:#4C78A8;}
-@media (prefers-color-scheme:dark){#avf-wrap{color:#f2f5f8;}}
-/* Streamlit theme can differ from the OS scheme; JS detects the
-   app background and sets .avf-dark/.avf-light, which win. */
-#avf-wrap.avf-dark{color:#f2f5f8;}
-#avf-wrap.avf-light{color:#14202e;}
-/* No halo/background behind labels: contrasting text, slightly
-   larger; in dark mode ribbons are more saturated so white text
-   keeps contrast over them. */
 #avf-svg text{fill:currentColor;font-size:14px;}
-#avf-wrap.avf-dark #avf-svg .link{fill-opacity:.72;stroke:rgba(0,0,0,.45);}
-@media (prefers-color-scheme:dark){
-#avf-wrap:not(.avf-light) #avf-svg .link{fill-opacity:.72;stroke:rgba(0,0,0,.45);}}
 #avf-svg .stage{font-weight:700;font-size:14.5px;}
 #avf-svg .link{stroke:rgba(255,255,255,.35);stroke-width:.5;cursor:pointer;
 transition:opacity .15s;}
 #avf-svg .node{cursor:pointer;transition:opacity .15s;
-stroke:rgba(255,255,255,.85);stroke-width:2;}
-#avf-wrap.avf-dark #avf-svg .node{stroke:rgba(0,0,0,.7);}
+stroke:var(--avf-bg);stroke-width:2;}
 #avf-svg .label{transition:opacity .15s;pointer-events:none;}
-#avf-svg.dim .link{opacity:.06;}
-#avf-svg.dim .node,#avf-svg.dim .label{opacity:.22;}
+#avf-svg.dim .link{opacity:.07;}
+#avf-svg.dim .node,#avf-svg.dim .label{opacity:.25;}
 #avf-svg.dim .link.hot{opacity:.96;stroke:#fff;stroke-width:1.6;}
 #avf-svg.dim .node.hot,#avf-svg.dim .label.hot{opacity:1;}
-
 #avf-svg .linklabel{font-size:12px;font-weight:700;opacity:0;
 pointer-events:none;transition:opacity .15s;text-anchor:middle;}
 #avf-svg .linklabel.big{opacity:.92;}
 #avf-svg.dim .linklabel{opacity:0;}
 #avf-svg.dim .linklabel.hot{opacity:1;}
+/* Dark: saturated ribbons, softened dimming, readable values. */
+#avf-wrap.avf-dark #avf-svg .link{fill-opacity:.82;stroke:rgba(0,0,0,.5);}
+#avf-wrap.avf-dark #avf-svg.dim .link{opacity:.13;}
+#avf-wrap.avf-dark #avf-svg.dim .node,
+#avf-wrap.avf-dark #avf-svg.dim .label{opacity:.38;}
+#avf-wrap.avf-dark #avf-svg .linklabel{fill:#ffffff;
+text-shadow:0 1px 3px rgba(0,0,0,.75);}
+@media (prefers-color-scheme:dark){
+#avf-wrap:not(.avf-light) #avf-svg .link{fill-opacity:.82;stroke:rgba(0,0,0,.5);}
+#avf-wrap:not(.avf-light) #avf-svg.dim .link{opacity:.13;}
+#avf-wrap:not(.avf-light) #avf-svg.dim .node,
+#avf-wrap:not(.avf-light) #avf-svg.dim .label{opacity:.38;}
+#avf-wrap:not(.avf-light) #avf-svg .linklabel{fill:#ffffff;
+text-shadow:0 1px 3px rgba(0,0,0,.75);}}
 </style>
 <script>
 (function(){
