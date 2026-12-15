@@ -740,7 +740,7 @@ _SANKEY_HTML = r"""
 AI value flow — platform → hyperscaler → chips → foundry, with HBM below
 <span style="font-weight:400;font-size:13px;opacity:.75;">(GW, modelled — top: chips → foundry; below: HBM makers, each in its own fabs; hover to trace a path)</span></div>
 <div style="margin:4px 0 8px;">
-<button id="avf-peak" class="avf-btn avf-on">Peak-planned</button>
+<button id="avf-peak" class="avf-btn avf-on">Peak-planned (~2029)</button>
 <button id="avf-now" class="avf-btn">Operating now</button>
 <span id="avf-total" style="font-size:13px;opacity:.75;margin-left:8px;"></span>
 </div>
@@ -815,7 +815,7 @@ for(const k in attrs)e.setAttribute(k,attrs[k]);return e;}
 function draw(){
   const D=Object.assign({},P,P.datasets[avfMode]);
   document.getElementById('avf-total').textContent=
-    D.totalGw+' GW '+(avfMode==='peak'?'peak-planned':'operating now')+
+    D.totalGw+' GW '+(avfMode==='peak'?'peak-planned, mostly 2028-29':'operating now, Dec 2026')+
     ' (Epoch AI, modelled splits)';
   document.getElementById('avf-peak').classList.toggle('avf-on',avfMode==='peak');
   document.getElementById('avf-now').classList.toggle('avf-on',avfMode==='now');
