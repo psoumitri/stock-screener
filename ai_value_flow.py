@@ -746,7 +746,7 @@ function draw(){
   const top=78, plotH=H-top-8, nodeW=16;
   const nodes=D.nodes.map(n=>Object.assign({},n,{
     x:colX[n.stage], cy:top+n.cy*plotH,
-    h:Math.max(3,n.share*plotH)}));
+    h:Math.max(3,n.share*plotH*0.76)}));
   nodes.forEach(n=>{n.y0=n.cy-n.h/2; n.y1=n.cy+n.h/2;
     n.outY=n.y0; n.inY=n.y0;});
   // stack link endpoints within each node, ordered by the other end
