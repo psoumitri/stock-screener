@@ -317,6 +317,9 @@ def _rgba(hex_colour, alpha):
 # orange, chip/HBM green, foundry purple. Links are tinted by their
 # source stage so each layer's flow reads as one colour band.
 STAGE_COLOURS = ["#4C78A8", "#F58518", "#54A24B", "#B279A2"]
+# HBM providers get their own colour within the chip+HBM column:
+# green = chip design, teal = HBM memory.
+HBM_COLOUR = "#1B9AAA"
 
 
 # --- Multi-layer Sankey: platform -> landlord -> chip -> foundry --------
@@ -493,6 +496,20 @@ def _spread_centres(centres, min_gap=0.048, lo=0.015, hi=0.985):
     return ys
 
 
+def _stage_order(totals):
+    """Node order per stage, largest first — except the chip+HBM
+    column, where chip designers form the top section and HBM
+    providers the section below, each largest first."""
+    stages = []
+    for stage, t in enumerate(totals):
+        if stage == 2:
+            stages.append(sorted(
+                t, key=lambda n: ("(HBM)" in n, -t[n])))
+        else:
+            stages.append(sorted(t, key=t.get, reverse=True))
+    return stages
+
+
 def multilayer_sankey():
     """Plotly Sankey: platform (left) -> landlord -> chip -> foundry."""
     import plotly.graph_objects as go
@@ -500,7 +517,7 @@ def multilayer_sankey():
     links = multilayer_flows()
     totals = multilayer_totals()
     # Order nodes within each stage by size, largest first.
-    stages = [sorted(t, key=t.get, reverse=True) for t in totals]
+    stages = _stage_order(totals)
     labels, xs, ys, colours = [], [], [], []
     stage_colours = STAGE_COLOURS
     index = {}
@@ -524,7 +541,8 @@ def multilayer_sankey():
                 labels.append(f"{name}<br>{gw_text} GW")
             xs.append(_STAGE_X[stage])
             ys.append(centre)
-            colours.append(stage_colours[stage])
+            colours.append(HBM_COLOUR if "(HBM)" in name
+                           else stage_colours[stage])
     fig = go.Figure(go.Sankey(
         arrangement="fixed",
         node={"label": labels, "x": xs, "y": ys, "pad": 26,
@@ -575,7 +593,7 @@ def multilayer_sankey_html(height=840):
 
     links = multilayer_flows()
     totals = multilayer_totals()
-    stages = [sorted(t, key=t.get, reverse=True) for t in totals]
+    stages = _stage_order(totals)
     nodes = []
     index = {}
     for stage, names in enumerate(stages):
@@ -594,14 +612,18 @@ def multilayer_sankey_html(height=840):
                 "id": len(nodes), "stage": stage, "name": name,
                 "label": f"{name} {gw_text} GW", "gw": gw,
                 "share": gw / total, "cy": centre,
-                "colour": STAGE_COLOURS[stage],
+                "colour": (HBM_COLOUR if "(HBM)" in name
+                           else STAGE_COLOURS[stage]),
             })
     payload = {
         "nodes": nodes,
         "links": [{
             "source": index[(s, src)], "target": index[(s + 1, tgt)],
             "value": round(gw, 3), "basis": basis,
-            "colour": STAGE_COLOURS[s],
+            # Ribbons into/out of an HBM provider are teal, so the
+            # memory flow reads separately from chip design.
+            "colour": (HBM_COLOUR if "(HBM)" in src or "(HBM)" in tgt
+                       else STAGE_COLOURS[s]),
         } for s, src, tgt, gw, basis in links],
         # Short headers: the full names ran into the next column.
         "stageNames": ["Platform", "Hyperscaler", "Chip + HBM",
@@ -616,7 +638,7 @@ _SANKEY_HTML = r"""
 <div id="avf-wrap" style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;">
 <div id="avf-title" style="font-weight:700;font-size:17px;margin:2px 0 8px;">
 AI value flow — platform → hyperscaler → chip + HBM providers → foundry
-<span style="font-weight:400;font-size:13px;opacity:.75;">(GW peak-planned, modelled — hover a ribbon or node to trace its path)</span></div>
+<span style="font-weight:400;font-size:13px;opacity:.75;">(GW peak-planned, modelled — green = chip design, teal = HBM; hover to trace a path)</span></div>
 <svg id="avf-svg" width="100%" role="img" aria-label="Multi-layer Sankey diagram"></svg>
 <div id="avf-tip" style="position:fixed;pointer-events:none;opacity:0;transition:opacity .12s;
 background:rgba(20,20,20,.92);color:#fff;padding:8px 10px;border-radius:8px;
@@ -708,6 +730,20 @@ function draw(){
       'text-anchor':n.stage===3?'end':'start'});
     t.textContent=n.label; svg.appendChild(t); labelEls.push(t);
   });
+  // Divider between the chip-design section (top) and the HBM
+  // section (below) within the chip+HBM column.
+  const chipNodes=nodes.filter(n=>n.stage===2&&!n.name.includes('(HBM)'));
+  const hbmNodes=nodes.filter(n=>n.stage===2&&n.name.includes('(HBM)'));
+  if(chipNodes.length&&hbmNodes.length){
+    const yDiv=(Math.max(...chipNodes.map(n=>n.y1))+
+                Math.min(...hbmNodes.map(n=>n.y0)))/2;
+    svg.appendChild(el('line',{x1:colX[2]-26,x2:colX[2]+170,
+      y1:yDiv,y2:yDiv,stroke:'rgba(120,120,120,.55)',
+      'stroke-width':1,'stroke-dasharray':'5 4'}));
+    const dl=el('text',{x:colX[2]-30,y:yDiv+4,'text-anchor':'end',
+      'font-size':'11px',opacity:.75});
+    dl.textContent='HBM ↓'; svg.appendChild(dl);
+  }
   // Stage headers last, so node bars/ribbons can never cover them.
   D.stageNames.forEach((name,s)=>{
     const t=el('text',{x:colX[s]+(s===3?nodeW:0),y:30,'class':'stage',
