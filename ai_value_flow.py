@@ -742,7 +742,7 @@ function draw(){
   svg.setAttribute('viewBox','0 0 '+W+' '+H);
   svg.setAttribute('height',H);
   svg.innerHTML='';
-  const colX=[8,W*0.30,W*0.55,W-18,W*0.72];
+  const colX=[8,W*0.345,W*0.675,W-18,W*0.675];
   const top=78, plotH=H-top-8, nodeW=16;
   const nodes=D.nodes.map(n=>Object.assign({},n,{
     x:colX[n.stage], cy:top+n.cy*plotH,
