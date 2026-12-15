@@ -356,11 +356,7 @@ MULTILAYER_NOTE = (
     "BOM), with HBM split by Counterpoint Q3 2026 revenue share "
     "(SK hynix 44 / Samsung 35 / Micron 21) and made in the "
     "memory makers' own fabs. CoWoS packaging rent (mostly "
-    "TSMC) sits inside the foundry layer. Intel Foundry's "
-    "external wins (Microsoft EMIB packaging; an unnamed first "
-    "18A-P wafer customer signed Nov 2026) carry no disclosed "
-    "volume, so they are not in these GW flows — the Intel "
-    "Foundry sliver shown is Intel's own chips."
+    "TSMC) sits inside the foundry layer."
 )
 
 # (platform, landlord, GW peak-planned, basis)
@@ -711,7 +707,9 @@ font-size:13px;line-height:1.35;max-width:340px;z-index:50;"></div>
 #avf-svg .stage{font-weight:700;font-size:14.5px;}
 #avf-svg .link{stroke:rgba(255,255,255,.35);stroke-width:.5;cursor:pointer;
 transition:opacity .15s;}
-#avf-svg .node{cursor:pointer;transition:opacity .15s;}
+#avf-svg .node{cursor:pointer;transition:opacity .15s;
+stroke:rgba(255,255,255,.85);stroke-width:2;}
+#avf-wrap.avf-dark #avf-svg .node{stroke:rgba(0,0,0,.7);}
 #avf-svg .label{transition:opacity .15s;pointer-events:none;}
 #avf-svg.dim .link{opacity:.06;}
 #avf-svg.dim .node,#avf-svg.dim .label{opacity:.22;}
@@ -750,7 +748,7 @@ function draw(){
   const top=78, plotH=H-top-8, nodeW=16;
   const nodes=D.nodes.map(n=>Object.assign({},n,{
     x:colX[n.stage], cy:top+n.cy*plotH,
-    h:Math.max(3,n.share*plotH*0.76)}));
+    h:Math.max(3,n.share*plotH*0.66)}));
   nodes.forEach(n=>{n.y0=n.cy-n.h/2; n.y1=n.cy+n.h/2;
     n.outY=n.y0; n.inY=n.y0;});
   // stack link endpoints within each node, ordered by the other end
