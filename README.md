@@ -120,9 +120,8 @@ below.
   down, compute flows up. It shows the whole stack in one
   multi-layer Sankey (platform → hyperscaler/landlord → chip + HBM
   providers → foundry/fab, GW peak-planned, modelled allocation of
-  Epoch totals), the layer map (who collects rent where), a Sankey
-  of disclosed compute-rent flows ($bn/month,
-  tenant → landlord), who builds/rents for whom, AI IT power by
+  Epoch totals), the layer map (who collects rent where),
+  who builds/rents for whom, AI IT power by
   owner (Epoch AI estimates), chip-design / foundry / HBM shares,
   bottlenecks (power, TSMC CoWoS, HBM), and not-yet-commenced
   leases from the latest filings. It is a **dated snapshot**

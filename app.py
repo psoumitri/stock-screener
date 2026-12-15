@@ -38,9 +38,9 @@ from ai_value_flow import (AI_CHIP_SHARE, AI_CHIP_SHARE_NOTE, AS_OF,
                            BOTTLENECKS, CAPACITY_GW, CORRECTIONS,
                            FOUNDRY_NOTE, FOUNDRY_SHARE, HBM_SHARE,
                            KEY_NUMBERS, LAYERS, LEASES_NOT_COMMENCED,
-                           LEASES_NOTE, RELATIONSHIPS, RENT_FLOWS,
+                           LEASES_NOTE, RELATIONSHIPS,
                            MULTILAYER_NOTE, RENTER_CAPACITY,
-                           multilayer_sankey, rent_sankey, rent_totals)
+                           multilayer_sankey)
 from events import latest_report_path, list_reports, load_state
 
 ALL_SECTORS = "All sectors"
@@ -778,10 +778,13 @@ with tab_flow:
         "Why GW, not dollars, for this picture? SpaceXAI is the "
         "only landlord with disclosed $/month contract rates — "
         "Oracle, AWS, Azure and CoreWeave disclose GW, GPU counts, "
-        "RPO or contract totals, not monthly rent — so the "
-        "disclosed-rent Sankey below can only show SpaceXAI on "
-        "the right without inventing prices. GW of peak-planned "
-        "capacity is the common unit that lets every layer appear."
+        "RPO or contract totals, not monthly rent — a dollar "
+        "picture would only have SpaceXAI on the landlord side "
+        "without inventing prices. GW of peak-planned capacity "
+        "is the common unit that lets every layer appear. The "
+        "disclosed SpaceXAI rates (Anthropic ~$3.1bn/month at "
+        "full delivery, Google $0.92bn/month) are in the "
+        "verification notes."
     )
 
     st.subheader("The layers — who collects rent where", divider=True)
@@ -800,30 +803,6 @@ with tab_flow:
         "from almost no one in AI yet — it is the insurance policy "
         "(second-source foundry option), not a participant."
     )
-
-    st.subheader("Disclosed compute rent — tenant → landlord ($ only)",
-                 divider=True)
-    st.plotly_chart(rent_sankey(), width="stretch")
-    by_landlord, _by_tenant = rent_totals()
-    st.caption(
-        "Widths are disclosed monthly contract rates at different "
-        "dates, mostly cancellable on 90 days' notice — do not "
-        "read their sum ("
-        + ", ".join(f"{k} ${v:.2f}bn/month of disclosed rates"
-                    for k, v in by_landlord.items())
-        + ") as a verified December run-rate. Anthropic's rate "
-        "stepped up from $1.25bn/month (May 2026) to ~$3.1bn/month "
-        "at full delivery; only the later rate is drawn."
-    )
-    st.dataframe(
-        pd.DataFrame([{
-            "Tenant": f["tenant"], "Landlord": f["landlord"],
-            "$bn/month": f["bn_per_month"], "Terms": f["label"],
-            "Confidence": f["confidence"], "Note": f["note"],
-        } for f in RENT_FLOWS]),
-        width="stretch", hide_index=True,
-        column_config={"$bn/month": st.column_config.NumberColumn(
-            format="$%.2f")})
 
     st.subheader("Who builds / rents for whom", divider=True)
     st.write(
