@@ -317,6 +317,9 @@ def _rgba(hex_colour, alpha):
 # orange, chip/HBM green, foundry purple. Links are tinted by their
 # source stage so each layer's flow reads as one colour band.
 STAGE_COLOURS = ["#4C78A8", "#F58518", "#54A24B", "#B279A2"]
+# HBM providers get their own colour within the chip+HBM column:
+# green = chip design, teal = HBM memory.
+HBM_COLOUR = "#1B9AAA"
 
 
 # --- Multi-layer Sankey: platform -> landlord -> chip -> foundry --------
@@ -524,7 +527,8 @@ def multilayer_sankey():
                 labels.append(f"{name}<br>{gw_text} GW")
             xs.append(_STAGE_X[stage])
             ys.append(centre)
-            colours.append(stage_colours[stage])
+            colours.append(HBM_COLOUR if "(HBM)" in name
+                           else stage_colours[stage])
     fig = go.Figure(go.Sankey(
         arrangement="fixed",
         node={"label": labels, "x": xs, "y": ys, "pad": 26,
@@ -594,14 +598,18 @@ def multilayer_sankey_html(height=840):
                 "id": len(nodes), "stage": stage, "name": name,
                 "label": f"{name} {gw_text} GW", "gw": gw,
                 "share": gw / total, "cy": centre,
-                "colour": STAGE_COLOURS[stage],
+                "colour": (HBM_COLOUR if "(HBM)" in name
+                           else STAGE_COLOURS[stage]),
             })
     payload = {
         "nodes": nodes,
         "links": [{
             "source": index[(s, src)], "target": index[(s + 1, tgt)],
             "value": round(gw, 3), "basis": basis,
-            "colour": STAGE_COLOURS[s],
+            # Ribbons into/out of an HBM provider are teal, so the
+            # memory flow reads separately from chip design.
+            "colour": (HBM_COLOUR if "(HBM)" in src or "(HBM)" in tgt
+                       else STAGE_COLOURS[s]),
         } for s, src, tgt, gw, basis in links],
         # Short headers: the full names ran into the next column.
         "stageNames": ["Platform", "Hyperscaler", "Chip + HBM",
@@ -616,7 +624,7 @@ _SANKEY_HTML = r"""
 <div id="avf-wrap" style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;">
 <div id="avf-title" style="font-weight:700;font-size:17px;margin:2px 0 8px;">
 AI value flow — platform → hyperscaler → chip + HBM providers → foundry
-<span style="font-weight:400;font-size:13px;opacity:.75;">(GW peak-planned, modelled — hover a ribbon or node to trace its path)</span></div>
+<span style="font-weight:400;font-size:13px;opacity:.75;">(GW peak-planned, modelled — green = chip design, teal = HBM; hover to trace a path)</span></div>
 <svg id="avf-svg" width="100%" role="img" aria-label="Multi-layer Sankey diagram"></svg>
 <div id="avf-tip" style="position:fixed;pointer-events:none;opacity:0;transition:opacity .12s;
 background:rgba(20,20,20,.92);color:#fff;padding:8px 10px;border-radius:8px;
