@@ -82,6 +82,12 @@ def test_multilayer_sankey_shape():
                  "SK hynix (HBM)", "TSMC", "Intel Foundry"]:
         assert name in labels, name
     assert len(sankey.link.value) == len(multilayer_flows())
+    # Links tinted by source stage (blue/orange/green), not grey.
+    colours = list(sankey.link.color)
+    assert len(colours) == len(multilayer_flows())
+    assert any(c.startswith("rgba(76,120,168") for c in colours)
+    assert any(c.startswith("rgba(245,133,24") for c in colours)
+    assert any(c.startswith("rgba(84,162,75") for c in colours)
 
 
 if __name__ == "__main__":
