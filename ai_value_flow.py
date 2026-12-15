@@ -663,12 +663,11 @@ background:rgba(20,20,20,.92);color:#fff;padding:8px 10px;border-radius:8px;
 font-size:13px;line-height:1.35;max-width:340px;z-index:50;"></div>
 </div>
 <style>
-#avf-wrap{color:#111;}
-@media (prefers-color-scheme:dark){#avf-wrap{color:#eee;}}
-#avf-svg text{fill:currentColor;font-size:13.5px;paint-order:stroke;
-stroke:rgba(255,255,255,.85);stroke-width:3px;stroke-linejoin:round;}
-@media (prefers-color-scheme:dark){
-#avf-svg text{stroke:rgba(0,0,0,.85);}}
+#avf-wrap{color:#14202e;}
+@media (prefers-color-scheme:dark){#avf-wrap{color:#f2f5f8;}}
+/* No halo/background behind labels: text colour contrasts with
+   both the page and the pale ribbons in each mode. */
+#avf-svg text{fill:currentColor;font-size:13.5px;}
 #avf-svg .stage{font-weight:700;font-size:14.5px;}
 #avf-svg .link{stroke:rgba(255,255,255,.9);stroke-width:.8;cursor:pointer;
 transition:opacity .15s;}
