@@ -230,3 +230,5 @@ python test_fetch.py
 ```
 
 *Not investment advice.*
+
+<!-- Muse PR access test: 2026-12-15 -->
