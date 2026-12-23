@@ -184,7 +184,11 @@ below.
   `data-snapshot` branch; the app serves that by default (seed copy
   bundled in `data/`), so merges and restarts never touch Yahoo.
   **Refresh data** in the UI still forces a live fetch. No external
-  database — 503 rows once a day is a file, not a service.
+  database — 503 rows once a day is a file, not a service. The
+  "Data as of" line shows the snapshot time, its age in hours, row
+  count, source and origin (daily snapshot / bundled seed snapshot /
+  live fetch), and warns when the data is more than one trading
+  day old (weekday count; market holidays not modelled).
 
 ## Files
 

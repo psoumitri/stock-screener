@@ -30,9 +30,9 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from data import (SP500_ADD_MCAP_MIN, addition_watchlist, degree_scores,
-                   fetch_tv_candidates, load_live_table,
-                   load_snapshot,
+from data import (ORIGIN_LABELS, SP500_ADD_MCAP_MIN, addition_watchlist,
+                   data_freshness, degree_scores, fetch_tv_candidates,
+                   load_live_table, load_snapshot,
                    next_sp500_share_update, removal_scores)
 from ai_value_flow import (AI_CHIP_SHARE, AI_CHIP_SHARE_NOTE, AS_OF,
                            BOTTLENECKS, CAPACITY_GW, CORRECTIONS,
@@ -120,6 +120,11 @@ fetched_at = result["fetched_at"]
 yahoo_error = result["yahoo_error"]
 enrich_error = result["enrich_error"]
 from_snapshot = result.get("snapshot", False)
+origin = result.get(
+    "origin", "remote_snapshot" if from_snapshot else "live")
+origin_label = ORIGIN_LABELS.get(origin, origin)
+freshness = data_freshness(fetched_at)
+age_label = f"{freshness['age_hours']:.1f} hours old"
 
 df["vs_52w_high"] = (df["price"] / df["high_52w"] - 1) * 100
 df["market_cap_bn"] = df["market_cap"] / 1e9
@@ -137,10 +142,17 @@ if "eps_ttm" not in df.columns:
 if enriched:
     df = degree_scores(df)
 
+if freshness["stale"]:
+    st.warning(
+        f"Stale data: this table is more than one trading day old "
+        f"({age_label}, {origin_label}). The daily snapshot refresh "
+        f"may have failed — figures below may not reflect the latest "
+        f"trading day. Use Refresh for a live fetch."
+    )
 if source == "yahoo":
     st.caption(
-        f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC"
-        f"{' (daily snapshot)' if from_snapshot else ''} · "
+        f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC "
+        f"({origin_label}; {age_label}) · "
         f"{len(df)} stocks · Primary source: Yahoo Finance (one batched quote "
         f"call). {'Enriched with TradingView (ROE, debt, price/FCF, margins, '
         f'6m return).' if enriched else 'TradingView enrichment failed to load '
@@ -158,8 +170,8 @@ else:
         "column is unavailable."
     )
     st.caption(
-        f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC"
-        f"{' (daily snapshot)' if from_snapshot else ''} · "
+        f"Data as of {fetched_at:%Y-%m-%d %H:%M} UTC "
+        f"({origin_label}; {age_label}) · "
         f"{len(df)} stocks · Source: TradingView (Yahoo fallback)."
     )
 if source == "yahoo" and not enriched:
