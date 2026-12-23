@@ -667,7 +667,8 @@ def load_live_table():
     """Fetch and merge universe + Yahoo (+ TradingView enrichment).
 
     Returns dict(df, source, enriched, fetched_at, yahoo_error,
-    enrich_error). df is the merged table before derived columns
+    enrich_error, snapshot, origin). df is the merged table
+    before derived columns
     (vs_52w_high, degree scores), which the app computes itself —
     so a snapshot never freezes old formulas. Falls back to the
     TradingView whole-table scan when Yahoo refuses; raises only
@@ -683,7 +684,8 @@ def load_live_table():
         df["fcf_yield"] = df["fcf"] / df["market_cap"] * 100
         return {"df": df, "source": "tradingview", "enriched": True,
                 "fetched_at": fetched_at, "yahoo_error": yahoo_error,
-                "enrich_error": None}
+                "enrich_error": None, "snapshot": False,
+                "origin": "live"}
     enrich_error = None
     try:
         tv = fetch_tv_enrichment()
@@ -697,7 +699,8 @@ def load_live_table():
         df["fcf_yield"] = df["fcf"] / df["market_cap"] * 100
     return {"df": df, "source": "yahoo", "enriched": enriched,
             "fetched_at": fetched_at, "yahoo_error": None,
-            "enrich_error": enrich_error}
+            "enrich_error": enrich_error, "snapshot": False,
+            "origin": "live"}
 
 
 # Only the columns the app reads — Yahoo's quote object carries
@@ -730,13 +733,53 @@ def save_snapshot(result, directory=SNAPSHOT_DIR):
     return meta
 
 
-def _snapshot_result(df, meta):
+def _snapshot_result(df, meta, origin="remote_snapshot"):
     return {"df": df, "source": meta["source"],
             "enriched": bool(meta["enriched"]),
             "fetched_at": _datetime.datetime.fromisoformat(
                 meta["fetched_at"]),
             "yahoo_error": None, "enrich_error": None,
-            "snapshot": True}
+            "snapshot": True, "origin": origin}
+
+
+def data_freshness(fetched_at, now=None):
+    """Age of a data table and whether it is stale.
+
+    Stale means more than one trading day old, counting weekdays
+    (Mon-Fri) after the fetch date up to today: a Friday snapshot
+    is still fresh on Monday and stale on Tuesday; a Monday
+    snapshot is fresh on Tuesday and stale on Wednesday. Market
+    holidays are not modelled, so a holiday can make fresh data
+    look a day older than it is — the warning says "more than one
+    trading day" on this weekday count, nothing stronger.
+    Returns dict(age_hours, trading_days_old, stale).
+    """
+    if now is None:
+        now = _datetime.datetime.now(_datetime.timezone.utc)
+    if fetched_at.tzinfo is None:
+        fetched_at = fetched_at.replace(tzinfo=_datetime.timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=_datetime.timezone.utc)
+    age_hours = max(0.0, (now - fetched_at).total_seconds() / 3600)
+    trading_days = 0
+    day = fetched_at.date()
+    while day < now.date():
+        day += _datetime.timedelta(days=1)
+        if day.weekday() < 5:
+            trading_days += 1
+    return {"age_hours": age_hours,
+            "trading_days_old": trading_days,
+            "stale": trading_days > 1}
+
+
+# Human labels for where the table came from, shown in the app's
+# "Data as of" line so a bundled-seed fallback is never mistaken
+# for the daily remote snapshot, or either for a live fetch.
+ORIGIN_LABELS = {
+    "live": "live fetch",
+    "remote_snapshot": "daily snapshot",
+    "seed_snapshot": "bundled seed snapshot",
+}
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -754,8 +797,9 @@ def load_snapshot():
         df = pd.read_csv(io.StringIO(csv))
         if len(df) < 100 or "ticker" not in df.columns:
             raise RuntimeError("remote snapshot looks truncated")
-        return _snapshot_result(df, meta)
+        return _snapshot_result(df, meta, origin="remote_snapshot")
     except Exception:  # noqa: BLE001 — bundled seed is the fallback
         with open(SNAPSHOT_META) as fh:
             meta = _json.load(fh)
-        return _snapshot_result(pd.read_csv(SNAPSHOT_CSV), meta)
+        return _snapshot_result(pd.read_csv(SNAPSHOT_CSV), meta,
+                                origin="seed_snapshot")
